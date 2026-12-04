@@ -133,6 +133,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
 .ficha input.preco-ins { width: 84px; min-width: 0; text-align: right; }
 .ficha .tot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--tinta); }
 .tabela-rolar { overflow-x: auto; }
+.btn-link { border: 0; background: none; padding: 0; color: var(--marca-forte); font-weight: 800; text-decoration: underline; cursor: pointer; font-size: inherit; }
 .escolha { position: relative; }
 .sugestoes { position: fixed; z-index: 80; background: var(--cartao); border: 1.5px solid var(--marca); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.22); overflow-y: auto; }
 .sugestoes button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 12px 14px; font-weight: 700; font-size: .95rem; border-bottom: 1px solid var(--linha); min-height: 44px; }
@@ -466,7 +467,8 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
           <label class="c">Status<select id="e-status"><option ${it.status !== 'Pausado' ? 'selected' : ''}>Ativo</option><option ${it.status === 'Pausado' ? 'selected' : ''}>Pausado</option></select></label>
           <label class="c">Desconto da loja (R$)<input id="e-desconto" inputmode="decimal" value="${esc(paraCampo(it.desconto))}" placeholder="sem desconto"></label>
           <label class="c">Entrega grátis<select id="e-semEntrega"><option value="">Paga a entrega grátis</option><option value="Sim" ${it.semEntrega ? 'selected' : ''}>Não paga (ex.: Hits)</option></select></label>
-          <label class="c">Embalagem (R$)<input id="e-embalagem" inputmode="decimal" value="${esc(paraCampo(it.embalagem))}" placeholder="padrão ${esc(paraCampo(embalagemPadrao(), 2))}"></label>
+          <label class="c">Embalagem (R$)<input id="e-embalagem" inputmode="decimal" value="${esc(paraCampo(embalagemDe(it)))}" placeholder="${esc(paraCampo(embalagemPadrao()))}">
+            <span class="dica" style="font-weight:600">${it.embalagem != null ? 'Valor deste produto. Apague para voltar ao padrão.' : `Padrão de todos os produtos. Digite outro valor só para este, ou <button type="button" class="btn-link" id="e-mudar-padrao">mude o padrão</button>.`}</span></label>
           <label class="c">Ordem no cardápio<input id="e-ordem" inputmode="numeric" value="${esc(it.ordem == null ? '' : it.ordem)}"></label>
         </div>
         <label class="c">De onde veio o custo<input id="e-fonte" value="${esc(it.fonte)}" placeholder="Ex.: ficha técnica, nota fiscal de 20/11"></label>
@@ -479,6 +481,8 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
     dlg.showModal();
     $('d-fechar').onclick = () => dlg.close();
     montarFicha(it);
+    const mp = $('e-mudar-padrao');
+    if (mp) mp.onclick = () => { dlg.close(); abrirTaxas(); setTimeout(() => { const t = $('t-embalagem'); if (t) { t.focus(); t.select(); } }, 50); };
 
     // Simulador: preço e desconto se preenchem um ao outro, sempre sobre o preço atual do cenário.
     const p0 = calcular(it, cen).p;
@@ -511,7 +515,13 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
         if (t && n == null) throw new Error('Valor inválido em "' + $(id).parentElement.firstChild.textContent.trim() + '". Use 12,50.');
         if ((it[campo] == null ? null : Number(it[campo])) !== n) campos[campo] = n == null ? '' : n;
       };
-      try { num('e-preco', 'preco'); num('e-precoDe', 'precoDe'); num('e-cmv', 'cmv'); num('e-embalagem', 'embalagem'); num('e-desconto', 'desconto'); num('e-ordem', 'ordem'); }
+      try {
+        num('e-preco', 'preco'); num('e-precoDe', 'precoDe'); num('e-cmv', 'cmv'); num('e-desconto', 'desconto'); num('e-ordem', 'ordem');
+        // Embalagem: igual ao padrão (e o produto segue o padrão) não grava nada; vazio volta ao padrão.
+        const te = $('e-embalagem').value.trim(), ne = lerNumero(te);
+        if (te && ne == null) throw new Error('Valor inválido em "Embalagem". Use 1,50.');
+        if (it.embalagem == null ? (ne != null && ne !== embalagemPadrao()) : ne !== it.embalagem) campos.embalagem = ne == null ? '' : ne;
+      }
       catch (e) { toast(e.message, true); return; }
       if ($('e-semEntrega').value !== (it.semEntrega ? 'Sim' : '')) campos.semEntrega = $('e-semEntrega').value;
       ['categoria', 'status', 'fonte', 'obs', 'foto'].forEach((k) => { const v = $('e-' + k).value.trim(); if (v !== (it[k] || '')) campos[k] = v; });
@@ -572,7 +582,8 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       }).join('');
       const sim = Object.assign({}, it, { cmv: linhas.length ? total : it.cmv });
       const r = calcular(sim, pref.cenario);
-      bloco.innerHTML = `<div class="acoes"><h3>Ficha técnica</h3><button class="btn sec peq" type="button" id="f-add">+ Insumo</button></div>
+      bloco.innerHTML = `<div class="acoes"><h3>Ficha técnica</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec peq" type="button" id="f-copiar">Copiar ficha de…</button><button class="btn sec peq" type="button" id="f-add">+ Insumo</button></div></div>
+        <div class="escolha" id="f-copiar-caixa" hidden><input id="f-copiar-busca" autocomplete="off" placeholder="Digite o nome do produto que já tem ficha" aria-label="Produto para copiar a ficha"><div class="sugestoes" hidden></div></div>
         ${linhas.length ? `<div class="tabela-rolar"><table class="ficha"><thead><tr><th>Insumo</th><th class="r">Qtd.</th><th>Un.</th><th class="r">Preço cheio</th><th class="r">Custo</th><th></th></tr></thead>
           <tbody>${corpoT}<tr class="tot"><td colspan="4">CMV pela ficha</td><td class="r num">${R(total)}</td><td></td></tr></tbody></table></div>
           <p class="dica">Com este CMV: lucro de <b>${R(r.lucro)}</b> e margem de <span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span> no cenário escolhido. "Preço cheio" é o preço do kg, da unidade ou do litro do insumo; mudar aqui muda em todas as fichas.</p>`
@@ -580,7 +591,43 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
         ${insumos.length ? '' : '<p class="aviso erro">A lista de insumos não chegou. Falta atualizar o código do painel no Google para a versão 13 (Implantar → Gerenciar implantações → Nova versão).</p>'}
         ${linhas.length || fichaDe(it).length ? '<div class="acoes"><span></span><button class="btn" type="button" id="f-salvar">Salvar ficha técnica</button></div>' : ''}`;
       $('f-add').onclick = () => { linhas.push({ insumo: '', qtd: '' }); desenharFicha(); const ns = bloco.querySelectorAll('[data-c="nome"]'); ns[ns.length - 1].focus(); };
-      if (linhas.length && !$('f-salvar')) { /* ficha nova: botão salvar aparece com a primeira linha */ }
+      // Copiar a ficha de outro produto (de qualquer loja): carrega os insumos e
+      // quantidades aqui; só grava quando tocar em "Salvar ficha técnica".
+      $('f-copiar').onclick = () => {
+        const cx = $('f-copiar-caixa'); cx.hidden = !cx.hidden;
+        if (!cx.hidden) { const b = $('f-copiar-busca'); b.focus(); mostrarCopiar(); }
+      };
+      function mostrarCopiar() {
+        const busca = $('f-copiar-busca'), caixa = busca.nextElementSibling;
+        const termo = semAcento(busca.value).trim();
+        const origens = [];
+        const vistos = new Set();
+        fichas.forEach((f) => {
+          const k = f.loja + '\u0001' + f.produto;
+          if (vistos.has(k) || (f.loja === it.loja && f.produto === it.produto)) return;
+          vistos.add(k); origens.push({ loja: f.loja, produto: f.produto, n: fichas.filter((g) => g.loja === f.loja && g.produto === f.produto).length });
+        });
+        const achados = origens.filter((o) => !termo || semAcento(o.produto + ' ' + o.loja).includes(termo))
+          .sort((a, b) => (a.loja === it.loja ? 0 : 1) - (b.loja === it.loja ? 0 : 1) || a.produto.localeCompare(b.produto)).slice(0, 40);
+        caixa.innerHTML = achados.length ? achados.map((o, i) => `<button type="button" data-o="${i}">${esc(o.produto)}<small>${esc(o.loja)} · ${o.n} insumo${o.n > 1 ? 's' : ''}</small></button>`).join('')
+          : `<div class="nada">${origens.length ? 'Nenhum produto com ficha com esse nome.' : 'Nenhum outro produto tem ficha técnica ainda.'}</div>`;
+        caixa.hidden = false;
+        const rt = busca.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+        const largura = Math.min(Math.max(rt.width, 340), vw - 16);
+        caixa.style.width = largura + 'px'; caixa.style.left = Math.max(8, Math.min(rt.left, vw - largura - 8)) + 'px';
+        caixa.style.top = (rt.bottom + 4) + 'px'; caixa.style.bottom = ''; caixa.style.maxHeight = Math.max(160, Math.min(340, vh - rt.bottom - 12)) + 'px';
+        caixa.querySelectorAll('button').forEach((bt) => {
+          bt.onmousedown = (e) => e.preventDefault();
+          bt.onclick = () => {
+            const o = achados[Number(bt.dataset.o)];
+            linhas.splice(0, linhas.length, ...fichas.filter((f) => f.loja === o.loja && f.produto === o.produto).map((f) => ({ insumo: f.insumo, qtd: paraCampo(f.qtd, 5) })));
+            desenharFicha();
+            toast(`Ficha de "${o.produto}" copiada. Ajuste as quantidades e toque em Salvar ficha técnica.`);
+          };
+        });
+      }
+      $('f-copiar-busca').addEventListener('input', mostrarCopiar);
+      $('f-copiar-busca').addEventListener('blur', () => setTimeout(() => { const c = $('f-copiar-busca'); if (c) c.nextElementSibling.hidden = true; }, 150));
       bloco.querySelectorAll('[data-rem]').forEach((b) => { b.onclick = () => { linhas.splice(Number(b.dataset.rem), 1); desenharFicha(); }; });
       // Busca de insumo enquanto digita (sem depender da lista do navegador).
       bloco.querySelectorAll('[data-c="nome"]').forEach((inp) => {

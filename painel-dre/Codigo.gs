@@ -27,7 +27,8 @@ const CAB_DESPESAS = ['ID', 'Data', 'Loja', 'Fornecedor', 'Nº documento', 'Cate
   'Arquivo', 'Lançado em', 'Lançado por'];
 const ABA_CARDAPIO = 'Cardápio';
 const CAB_CARDAPIO = ['Loja', 'Produto', 'Categoria', 'Ordem', 'Preço (R$)', 'Preço de (R$)', 'Status', 'CMV (R$)',
-  'Fonte do custo', 'Obs', 'Foto', 'Atualizado em', 'Atualizado por', 'Embalagem (R$)'];
+  'Fonte do custo', 'Obs', 'Foto', 'Atualizado em', 'Atualizado por', 'Embalagem (R$)',
+  'Desconto da loja (R$)', 'Sem entrega grátis'];
 const ABA_CARDAPIO_HIST = 'Cardápio histórico';
 const CAB_CARDAPIO_HIST = ['Quando', 'Quem', 'Loja', 'Produto', 'Campo', 'Antes', 'Depois'];
 const ABA_INSUMOS = 'Insumos';
@@ -45,7 +46,7 @@ const PASTA_FOTOS = 'O Barracão - Notas fiscais';
 
 // Versão desta parte do código (a que fica colada no Google). A tela avisa
 // quando precisa de uma versão mais nova.
-const VERSAO_SERVIDOR = 12;
+const VERSAO_SERVIDOR = 13;
 
 // A tela do painel vem do GitHub a cada abertura, assim as melhorias chegam
 // sem precisar colar nada. Sem conexão com o GitHub, usa a cópia local "Painel".
@@ -621,7 +622,7 @@ function excluirDespesa_(id) {
 // nenhum valor antigo se perde. As taxas do iFood ficam nas propriedades do
 // script (e as mudanças delas também vão para o histórico).
 
-const CAMPOS_CARDAPIO = { categoria: 2, ordem: 3, preco: 4, precoDe: 5, status: 6, cmv: 7, fonte: 8, obs: 9, foto: 10, embalagem: 13 };
+const CAMPOS_CARDAPIO = { categoria: 2, ordem: 3, preco: 4, precoDe: 5, status: 6, cmv: 7, fonte: 8, obs: 9, foto: 10, embalagem: 13, desconto: 14, semEntrega: 15 };
 
 function numOuVazio_(v) {
   if (v === '' || v == null) return '';
@@ -647,7 +648,7 @@ function carregarCardapio_() {
     return { loja: String(r[0]), produto: String(r[1]), categoria: String(r[2]), ordem: num_(r[3]), preco: num_(r[4]),
       precoDe: num_(r[5]), status: String(r[6] || 'Ativo'), cmv: num_(r[7]), fonte: String(r[8]), obs: String(r[9]),
       foto: String(r[10]), em: r[11] instanceof Date ? Utilities.formatDate(r[11], tz, 'dd/MM/yyyy HH:mm') : String(r[11] || ''),
-      por: String(r[12] || ''), embalagem: num_(r[13]) };
+      por: String(r[12] || ''), embalagem: num_(r[13]), desconto: num_(r[14]), semEntrega: String(r[15]) === 'Sim' };
   });
   const insumos = linhas_(ss, ABA_INSUMOS, CAB_INSUMOS).filter(function (r) { return r[0]; }).map(function (r) {
     return { id: String(r[0]), nome: String(r[1]), unidade: String(r[2]), preco: num_(r[3]), fonte: String(r[4]) };
@@ -689,7 +690,8 @@ function salvarItemCardapio_(loja, produto, campos, novo) {
       const col = CAMPOS_CARDAPIO[campo];
       if (col == null) return;
       let v = campos[campo];
-      v = ['preco', 'precoDe', 'cmv', 'ordem', 'embalagem'].indexOf(campo) >= 0 ? numOuVazio_(v) : texto_(v);
+      v = ['preco', 'precoDe', 'cmv', 'ordem', 'embalagem', 'desconto'].indexOf(campo) >= 0 ? numOuVazio_(v) : texto_(v);
+      if (campo === 'semEntrega') v = v === 'Sim' ? 'Sim' : '';
       if (campo === 'status') v = v === 'Pausado' ? 'Pausado' : 'Ativo';
       const antes = linha[col];
       if (String(antes) === String(v)) return;

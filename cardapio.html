@@ -133,6 +133,12 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
 .ficha input.preco-ins { width: 84px; min-width: 0; text-align: right; }
 .ficha .tot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--tinta); }
 .tabela-rolar { overflow-x: auto; }
+.escolha { position: relative; }
+.sugestoes { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 2px); background: var(--cartao); border: 1.5px solid var(--marca); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); max-height: 240px; overflow-y: auto; }
+.sugestoes button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 9px 10px; font-weight: 700; font-size: .88rem; border-bottom: 1px solid var(--linha); }
+.sugestoes button:hover, .sugestoes button:focus { background: var(--marca-suave); outline: none; }
+.sugestoes button small { color: var(--suave); font-weight: 600; margin-left: 6px; }
+.sugestoes .nada { padding: 9px 10px; color: var(--suave); font-size: .85rem; }
 @media (max-width: 560px) {
   .ficha thead { display: none; }
   .ficha tr[data-i], .ficha tr[data-id], .ficha tr#i-novo { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linha); }
@@ -532,7 +538,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
     const linhas = fichaDe(it).map((f) => ({ insumo: f.insumo, qtd: paraCampo(f.qtd, 5) }));
     const precosEditados = {};
     const precoDe = (id) => (precosEditados[id] != null ? precosEditados[id] : (insumo(id) || {}).preco);
-    const opcoes = insumos.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map((x) => `<option value="${esc(x.nome)}">`).join('');
+    const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     function desenharFicha() {
       let total = 0;
       const corpoT = linhas.map((l, i) => {
@@ -541,7 +547,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
         const custo = q != null && p != null ? q * p : null;
         if (custo != null) total += custo;
         return `<tr data-i="${i}">
-          <td><input data-c="nome" list="lista-insumos" value="${esc(x ? x.nome : l.nomeDigitado || '')}" placeholder="Escolha o insumo" aria-label="Insumo"></td>
+          <td><div class="escolha"><input data-c="nome" autocomplete="off" value="${esc(x ? x.nome : l.nomeDigitado || '')}" placeholder="Digite para buscar o insumo" aria-label="Insumo"><div class="sugestoes" hidden></div></div></td>
           <td class="r"><input class="qtd" data-c="qtd" inputmode="decimal" value="${esc(l.qtd)}" aria-label="Quantidade"></td>
           <td>${x ? esc(UNIDADES[x.unidade] || x.unidade) : ''}</td>
           <td class="r">${x ? `<input class="preco-ins" data-c="preco" inputmode="decimal" value="${esc(paraCampo(p))}" aria-label="Preço cheio de ${esc(x.nome)}">` : ''}</td>
@@ -555,18 +561,37 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
           <tbody>${corpoT}<tr class="tot"><td colspan="4">CMV pela ficha</td><td class="r num">${R(total)}</td><td></td></tr></tbody></table></div>
           <p class="dica">Com este CMV: lucro de <b>${R(r.lucro)}</b> e margem de <span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span> no cenário escolhido. "Preço cheio" é o preço do kg, da unidade ou do litro do insumo; mudar aqui muda em todas as fichas.</p>`
         : '<p class="dica">Sem ficha técnica. Toque em <b>+ Insumo</b> e monte a receita: o CMV passa a ser calculado por ela.</p>'}
-        <datalist id="lista-insumos">${opcoes}</datalist>
+        ${insumos.length ? '' : '<p class="aviso erro">A lista de insumos não chegou. Falta atualizar o código do painel no Google para a versão 11 (Implantar → Gerenciar implantações → Nova versão).</p>'}
         ${linhas.length || fichaDe(it).length ? '<div class="acoes"><span></span><button class="btn" type="button" id="f-salvar">Salvar ficha técnica</button></div>' : ''}`;
       $('f-add').onclick = () => { linhas.push({ insumo: '', qtd: '' }); desenharFicha(); const ns = bloco.querySelectorAll('[data-c="nome"]'); ns[ns.length - 1].focus(); };
+      if (linhas.length && !$('f-salvar')) { /* ficha nova: botão salvar aparece com a primeira linha */ }
       bloco.querySelectorAll('[data-rem]').forEach((b) => { b.onclick = () => { linhas.splice(Number(b.dataset.rem), 1); desenharFicha(); }; });
-      bloco.querySelectorAll('tr[data-i] input').forEach((inp) => {
+      // Busca de insumo enquanto digita (sem depender da lista do navegador).
+      bloco.querySelectorAll('[data-c="nome"]').forEach((inp) => {
+        const caixa = inp.nextElementSibling;
+        const l = linhas[Number(inp.closest('tr').dataset.i)];
+        const escolher = (x) => { l.insumo = x.id; l.nomeDigitado = ''; desenharFicha(); const q = bloco.querySelector(`tr[data-i="${linhas.indexOf(l)}"] [data-c="qtd"]`); if (q) q.focus(); };
+        const mostrar = () => {
+          const termo = semAcento(inp.value).trim();
+          const achados = insumos.filter((x) => !termo || semAcento(x.nome).includes(termo)).sort((a, b) => a.nome.localeCompare(b.nome)).slice(0, 30);
+          caixa.innerHTML = achados.length ? achados.map((x) => `<button type="button" data-id="${esc(x.id)}">${esc(x.nome)}<small>${esc(UNIDADES[x.unidade] || x.unidade)} · ${R(x.preco)}</small></button>`).join('')
+            : `<div class="nada">${insumos.length ? 'Nenhum insumo com esse nome. Cadastre em "Insumos".' : 'Lista de insumos vazia.'}</div>`;
+          caixa.hidden = false;
+          caixa.querySelectorAll('button').forEach((bt) => { bt.onmousedown = (e) => e.preventDefault(); bt.onclick = () => escolher(insumo(bt.dataset.id)); });
+        };
+        inp.addEventListener('input', () => { l.insumo = ''; l.nomeDigitado = inp.value; mostrar(); });
+        inp.addEventListener('focus', mostrar);
+        inp.addEventListener('blur', () => setTimeout(() => {
+          caixa.hidden = true;
+          const exato = insumos.find((y) => semAcento(y.nome) === semAcento(inp.value).trim());
+          if (exato && l.insumo !== exato.id) escolher(exato);
+        }, 150));
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const pr = caixa.querySelector('button'); if (pr) pr.click(); } });
+      });
+      bloco.querySelectorAll('tr[data-i] input:not([data-c="nome"])').forEach((inp) => {
         inp.onchange = () => {
           const l = linhas[Number(inp.closest('tr').dataset.i)];
-          if (inp.dataset.c === 'nome') {
-            const x = insumos.find((y) => y.nome.toLowerCase() === inp.value.trim().toLowerCase());
-            l.insumo = x ? x.id : ''; l.nomeDigitado = inp.value;
-            if (!x && inp.value.trim()) toast('Insumo não encontrado. Cadastre em "Insumos" ou escolha da lista.', true);
-          } else if (inp.dataset.c === 'qtd') l.qtd = inp.value;
+          if (inp.dataset.c === 'qtd') l.qtd = inp.value;
           else { const n = lerNumero(inp.value); if (n == null) toast('Digite o preço como 34,50.', true); else precosEditados[l.insumo] = n; }
           desenharFicha();
         };

@@ -215,6 +215,8 @@
     <button role="tab" data-aba="contas">Contas</button>
     <button role="tab" data-aba="custos">Custos</button>
     <button role="tab" data-aba="contagens">Contagens</button>
+    <button type="button" data-link="https://pontesgestao.github.io/controle-de-estoque-o-barracao/cardapio.html">Cardápio ↗</button>
+    <button type="button" data-link="https://pontesgestao.github.io/organograma-o-barracao/">Organograma ↗</button>
     <button role="tab" data-aba="config">Configurações</button>
   </nav>
 </header>
@@ -375,7 +377,8 @@ setTimeout(function () {
   let buscaProduto = '';
 
   document.querySelectorAll('nav.abas button').forEach((b) => {
-    b.onclick = () => { aba = b.dataset.aba; render(); };
+    // Cardápio e Organograma são páginas à parte (mesmo login): abrem em outra aba.
+    b.onclick = () => { if (b.dataset.link) { window.open(b.dataset.link, '_blank', 'noopener'); return; } aba = b.dataset.aba; render(); };
   });
 
   // ---------- Cálculos ----------

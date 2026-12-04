@@ -97,7 +97,7 @@ section.cat > h2 small { font-family: var(--f-texto); font-size: .8rem; color: v
 .vazio { text-align: center; color: var(--suave); padding: 30px 10px; }
 
 /* Diálogo */
-dialog { border: 0; border-radius: 18px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); background: var(--cartao); color: var(--tinta); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+dialog { border: 0; border-radius: 18px; padding: 0; width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 24px); background: var(--cartao); color: var(--tinta); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
 dialog::backdrop { background: rgba(30, 10, 10, .5); }
 .dlg { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .dlg-cab { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
@@ -127,15 +127,15 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
 .ficha th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); padding: 4px 4px; border-bottom: 1px solid var(--linha); }
 .ficha td { padding: 4px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
 .ficha td.r, .ficha th.r { text-align: right; }
-.ficha input { width: 100%; min-width: 150px; border: 1.5px solid var(--linha); border-radius: 8px; padding: 6px 8px; background: var(--fundo); min-height: 36px; font-weight: 600; }
+.ficha input { width: 100%; min-width: 220px; border: 1.5px solid var(--linha); border-radius: 8px; padding: 6px 8px; background: var(--fundo); min-height: 36px; font-weight: 600; }
 .ficha input:focus { outline: none; border-color: var(--marca); }
 .ficha input.qtd { width: 76px; min-width: 0; text-align: right; }
 .ficha input.preco-ins { width: 84px; min-width: 0; text-align: right; }
 .ficha .tot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--tinta); }
 .tabela-rolar { overflow-x: auto; }
 .escolha { position: relative; }
-.sugestoes { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 2px); background: var(--cartao); border: 1.5px solid var(--marca); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); max-height: 240px; overflow-y: auto; }
-.sugestoes button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 9px 10px; font-weight: 700; font-size: .88rem; border-bottom: 1px solid var(--linha); }
+.sugestoes { position: fixed; z-index: 80; background: var(--cartao); border: 1.5px solid var(--marca); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.22); overflow-y: auto; }
+.sugestoes button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 12px 14px; font-weight: 700; font-size: .95rem; border-bottom: 1px solid var(--linha); min-height: 44px; }
 .sugestoes button:hover, .sugestoes button:focus { background: var(--marca-suave); outline: none; }
 .sugestoes button small { color: var(--suave); font-weight: 600; margin-left: 6px; }
 .sugestoes .nada { padding: 9px 10px; color: var(--suave); font-size: .85rem; }
@@ -577,10 +577,20 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
           caixa.innerHTML = achados.length ? achados.map((x) => `<button type="button" data-id="${esc(x.id)}">${esc(x.nome)}<small>${esc(UNIDADES[x.unidade] || x.unidade)} · ${R(x.preco)}</small></button>`).join('')
             : `<div class="nada">${insumos.length ? 'Nenhum insumo com esse nome. Cadastre em "Insumos".' : 'Lista de insumos vazia.'}</div>`;
           caixa.hidden = false;
+          const rt = inp.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+          const largura = Math.min(Math.max(rt.width, 340), vw - 16);
+          const abaixo = vh - rt.bottom - 12, acima = rt.top - 12;
+          const alto = Math.min(340, Math.max(abaixo, acima));
+          caixa.style.width = largura + 'px';
+          caixa.style.left = Math.max(8, Math.min(rt.left, vw - largura - 8)) + 'px';
+          caixa.style.maxHeight = alto + 'px';
+          if (abaixo >= 200 || abaixo >= acima) { caixa.style.top = (rt.bottom + 4) + 'px'; caixa.style.bottom = ''; }
+          else { caixa.style.top = ''; caixa.style.bottom = (vh - rt.top + 4) + 'px'; }
           caixa.querySelectorAll('button').forEach((bt) => { bt.onmousedown = (e) => e.preventDefault(); bt.onclick = () => escolher(insumo(bt.dataset.id)); });
         };
         inp.addEventListener('input', () => { l.insumo = ''; l.nomeDigitado = inp.value; mostrar(); });
         inp.addEventListener('focus', mostrar);
+        dlg.addEventListener('scroll', () => { caixa.hidden = true; }, { passive: true });
         inp.addEventListener('blur', () => setTimeout(() => {
           caixa.hidden = true;
           const exato = insumos.find((y) => semAcento(y.nome) === semAcento(inp.value).trim());

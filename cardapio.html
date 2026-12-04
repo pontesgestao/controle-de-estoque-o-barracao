@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#C01012">
+<title>Cardápio · O Barracão</title>
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: capa da loja → barra de filtros → abas de categoria fixas → cartões com foto à direita (como no iFood). */
+:root {
+  --marca: #C01012; --marca-forte: #8F0A0C; --marca-suave: #FBE3E2;
+  --fundo: #F7F3F2; --cartao: #FFFFFF; --tinta: #231716; --suave: #6E5B5A; --linha: #ECDDDB;
+  --verde: #1F7A48; --verde-suave: #E3F3EA; --amarelo: #8A5A00; --amarelo-suave: #FFF2D2; --vermelho: #B42318; --vermelho-suave: #FDECEA;
+  --f-titulo: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --f-texto: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --raio: 14px; color-scheme: light;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--tinta); font: 15px/1.45 var(--f-texto); }
+h1, h2, h3 { font-family: var(--f-titulo); font-weight: 600; margin: 0; line-height: 1.15; text-wrap: balance; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.envolve { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* Capa */
+.capa { background: linear-gradient(135deg, var(--marca), var(--marca-forte)); color: #fff; padding-top: env(safe-area-inset-top, 0px); }
+.capa .envolve { padding-block: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.capa-linha { display: flex; align-items: center; gap: 14px; }
+.capa img { width: 64px; height: 64px; border-radius: 50%; background: #fff; object-fit: contain; padding: 4px; flex: none; }
+.capa h1 { font-size: 1.5rem; }
+.capa small { display: block; opacity: .85; font-weight: 700; font-size: .85rem; }
+.capa .sair { margin-left: auto; background: rgba(255,255,255,.16); color: #fff; border: 1.5px solid rgba(255,255,255,.5); border-radius: 9px; padding: 5px 12px; font-weight: 800; font-size: .85rem; white-space: nowrap; }
+.lojas { display: flex; gap: 6px; flex-wrap: wrap; }
+.lojas button { border: 1.5px solid rgba(255,255,255,.55); background: transparent; color: #fff; border-radius: 99px; padding: 6px 14px; font-weight: 800; font-size: .88rem; }
+.lojas button[aria-pressed="true"] { background: #fff; color: var(--marca-forte); border-color: #fff; }
+
+/* Barra de ferramentas */
+.barra { background: var(--cartao); border-bottom: 1px solid var(--linha); }
+.barra .envolve { padding-block: 12px; display: flex; flex-direction: column; gap: 10px; }
+.busca { width: 100%; border: 1.5px solid var(--linha); border-radius: 10px; padding: 9px 12px; background: var(--fundo); min-height: 42px; }
+.busca:focus { outline: none; border-color: var(--marca); }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grupo { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--fundo); border: 1px solid var(--linha); border-radius: 10px; padding: 3px; gap: 2px; }
+.grupo button { border: 0; background: transparent; border-radius: 7px; padding: 6px 10px; font-weight: 800; font-size: .82rem; color: var(--suave); white-space: nowrap; }
+.grupo button[aria-pressed="true"] { background: var(--cartao); color: var(--marca-forte); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.btn { border: 0; border-radius: 9px; padding: 8px 14px; font-weight: 800; min-height: 40px; background: var(--marca); color: #fff; }
+.btn.sec { background: var(--cartao); color: var(--tinta); border: 1.5px solid var(--linha); }
+.btn.perigo { background: transparent; color: var(--vermelho); border: 1.5px solid var(--vermelho-suave); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.peq { min-height: 34px; padding: 5px 10px; font-size: .85rem; }
+
+/* Abas de categoria */
+.abas { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--cartao); border-bottom: 1px solid var(--linha); }
+.abas .envolve { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-block: 6px; }
+.abas button { border: 0; background: transparent; padding: 8px 12px; font-weight: 800; color: var(--suave); border-radius: 8px; white-space: nowrap; }
+.abas button.ativa { color: var(--marca-forte); background: var(--marca-suave); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--cartao); }
+
+main .envolve { padding-block: 16px 60px; display: flex; flex-direction: column; gap: 22px; }
+.aviso { border-radius: 12px; padding: 12px 14px; font-weight: 700; background: var(--amarelo-suave); color: var(--amarelo); }
+.aviso.erro { background: var(--vermelho-suave); color: var(--vermelho); }
+.aviso .btn { margin-top: 8px; }
+section.cat { display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 70px; }
+section.cat > h2 { font-size: 1.2rem; }
+section.cat > h2 small { font-family: var(--f-texto); font-size: .8rem; color: var(--suave); font-weight: 700; margin-left: 6px; }
+.lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .lista { grid-template-columns: minmax(0, 1fr); } }
+
+/* Cartão de produto */
+.prod { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 12px; text-align: left; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px; width: 100%; }
+.prod:hover { border-color: var(--marca); }
+.prod.pausado { opacity: .62; }
+.prod .info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.prod .nome { font-weight: 800; line-height: 1.25; }
+.prod .rank { color: var(--marca); font-family: var(--f-titulo); margin-right: 4px; }
+.prod .preco { font-weight: 800; }
+.prod .preco s { color: var(--suave); font-weight: 600; font-size: .85rem; margin-left: 6px; }
+.prod .preco .tag-cat { margin-left: 6px; }
+.prod .contas { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .82rem; color: var(--suave); font-weight: 700; }
+.prod .contas b { color: var(--tinta); }
+.foto { width: 96px; height: 96px; border-radius: 10px; object-fit: cover; background: var(--marca-suave); display: grid; place-items: center; color: var(--marca); font-family: var(--f-titulo); font-size: 1.6rem; overflow: hidden; }
+.pill { display: inline-block; border-radius: 99px; padding: 1px 9px; font-weight: 800; font-size: .8rem; }
+.pill.verde { background: var(--verde-suave); color: var(--verde); }
+.pill.amarelo { background: var(--amarelo-suave); color: var(--amarelo); }
+.pill.vermelho { background: var(--vermelho-suave); color: var(--vermelho); }
+.pill.cinza { background: var(--fundo); color: var(--suave); border: 1px solid var(--linha); }
+.tag-cat { display: inline-block; font-size: .72rem; font-weight: 800; color: var(--suave); background: var(--fundo); border: 1px solid var(--linha); border-radius: 6px; padding: 0 6px; }
+.vazio { text-align: center; color: var(--suave); padding: 30px 10px; }
+
+/* Diálogo */
+dialog { border: 0; border-radius: 18px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); background: var(--cartao); color: var(--tinta); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(30, 10, 10, .5); }
+.dlg { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.dlg-cab { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.dlg-cab h2 { font-size: 1.25rem; }
+.fechar { border: 0; background: var(--fundo); border-radius: 50%; width: 36px; height: 36px; font-size: 1.1rem; flex: none; }
+.conta { width: 100%; border-collapse: collapse; }
+.conta td { padding: 6px 0; border-bottom: 1px dashed var(--linha); }
+.conta td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.conta tr.total td { border-bottom: 0; border-top: 2px solid var(--tinta); font-weight: 800; font-size: 1.05rem; }
+.conta .suave { color: var(--suave); font-weight: 600; font-size: .85rem; }
+.destaque { border-radius: 10px; padding: 10px 12px; font-weight: 800; display: flex; justify-content: space-between; gap: 10px; }
+.destaque.bom { background: var(--verde-suave); color: var(--verde); }
+.destaque.ruim { background: var(--vermelho-suave); color: var(--vermelho); }
+.bloco { border: 1px solid var(--linha); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.bloco h3 { font-size: 1rem; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+label.c { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: .82rem; min-width: 0; }
+label.c input, label.c select, label.c textarea { border: 1.5px solid var(--linha); border-radius: 9px; padding: 8px 10px; background: var(--fundo); min-height: 40px; width: 100%; font-weight: 600; }
+label.c input:focus, label.c select:focus, label.c textarea:focus { outline: none; border-color: var(--marca); }
+.dica { color: var(--suave); font-size: .85rem; margin: 0; }
+.hist { font-size: .82rem; color: var(--suave); display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.hist b { color: var(--tinta); }
+.acoes { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.checks label { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: .88rem; }
+.login { max-width: 400px; margin: 30px auto; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--tinta); color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 800; z-index: 60; max-width: calc(100% - 32px); }
+.toast.erro { background: var(--vermelho); }
+.carregando { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: gira .7s linear infinite; vertical-align: -2px; }
+@keyframes gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .carregando { animation: none; } }
+</style>
+</head>
+<body>
+<header class="capa">
+  <div class="envolve">
+    <div class="capa-linha">
+      <img src="img/logo.png" alt="O Barracão">
+      <div><small>Cardápio do iFood</small><h1 id="titulo-loja">O Barracão</h1></div>
+      <button class="sair" id="btn-sair" type="button" hidden>Sair</button>
+    </div>
+    <div class="lojas" id="lojas" role="group" aria-label="Loja"></div>
+  </div>
+</header>
+
+<div class="barra" id="barra" hidden>
+  <div class="envolve">
+    <input class="busca" id="busca" type="search" placeholder="Buscar produto…" aria-label="Buscar produto">
+    <div class="controles">
+      <div class="grupo" role="group" aria-label="Cenário" id="cenarios"></div>
+      <div class="grupo" role="group" aria-label="Mostrar">
+        <button type="button" data-filtro="todos" aria-pressed="true">Todos</button>
+        <button type="button" data-filtro="ativos" aria-pressed="false">Ativos</button>
+        <button type="button" data-filtro="pausados" aria-pressed="false">Pausados</button>
+      </div>
+      <div class="grupo" role="group" aria-label="Ordem">
+        <button type="button" data-ordem="cardapio" aria-pressed="true">Ordem do cardápio</button>
+        <button type="button" data-ordem="maior" aria-pressed="false">Maior margem</button>
+        <button type="button" data-ordem="menor" aria-pressed="false">Menor margem</button>
+      </div>
+      <button class="btn sec peq" id="btn-taxas" type="button">Taxas do iFood</button>
+      <button class="btn sec peq" id="btn-novo" type="button">+ Produto</button>
+    </div>
+  </div>
+</div>
+<nav class="abas" id="abas" hidden aria-label="Categorias"><div class="envolve" id="abas-lista"></div></nav>
+
+<main><div class="envolve" id="conteudo"><div class="vazio"><span class="carregando"></span> Carregando…</div></div></main>
+
+<dialog id="dlg"><div class="dlg" id="dlg-corpo"></div></dialog>
+
+<script>
+(function () {
+  'use strict';
+  // ---------- Conexão (o mesmo login do Painel DRE) ----------
+  const URL_API = 'https://script.google.com/macros/s/AKfycbyb1XDCUwXE-yitnZDH9phJPfb---D3uie-IBUaDD6GJsspKKDnQnQQ-JOjTytLj53p/exec';
+  const CHAVE_LOGIN = 'obarracao-painel-login-v1';
+  const CHAVE_PREF = 'obarracao-cardapio-pref-v1';
+  let login = null;
+  try { login = JSON.parse(localStorage.getItem(CHAVE_LOGIN)); } catch (e) { login = null; }
+  const $ = (id) => document.getElementById(id);
+  const conteudo = $('conteudo');
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const R = (v) => v == null || !isFinite(v) ? '–' : brl.format(v);
+  const P = (v) => v == null || !isFinite(v) ? '–' : (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+  // Números no formato brasileiro: "39,90", "1.234,50", "R$ 3,50", "3.5".
+  function lerNumero(t) {
+    let s = String(t == null ? '' : t).replace(/R\$\s?|%/g, '').trim();
+    if (!s) return null;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    const n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+  const paraCampo = (n, casas) => n == null || n === '' ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: casas == null ? 2 : 0, maximumFractionDigits: casas == null ? 4 : casas, useGrouping: false });
+
+  function toast(msg, erro) {
+    const t = document.createElement('div');
+    t.className = 'toast' + (erro ? ' erro' : ''); t.textContent = msg; t.setAttribute('role', 'status');
+    document.body.append(t); setTimeout(() => t.remove(), erro ? 6000 : 2500);
+  }
+  async function postar(corpo) {
+    let r;
+    try { r = await fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo) }); }
+    catch (e) { throw new Error('O Google não respondeu. Se a internet está ok, falta liberar a implantação do painel para "Qualquer pessoa".'); }
+    try { return await r.json(); } catch (e) { throw new Error('O painel respondeu de um jeito inesperado (HTTP ' + r.status + ').'); }
+  }
+  async function chamar(fn, ...args) {
+    const j = await postar({ fn, args, token: login && login.token });
+    if (!j.ok) {
+      if (/^LOGIN/.test(j.erro || '')) sair(j.erro.replace(/^LOGIN:\s*/, ''));
+      throw new Error(j.erro || 'Erro');
+    }
+    return j.resultado;
+  }
+  function sair(msg) {
+    login = null;
+    try { localStorage.removeItem(CHAVE_LOGIN); } catch (e) { /* sem armazenamento */ }
+    telaLogin(msg || '');
+  }
+  function telaLogin(msg) {
+    ['barra', 'abas', 'btn-sair'].forEach((id) => { $(id).hidden = true; });
+    $('lojas').replaceChildren();
+    conteudo.innerHTML = `<form class="login" id="form-login">
+      <h2>Entrar</h2>
+      <p class="dica">Use o mesmo usuário e senha do Painel DRE. Só quem tem Acesso total vê o cardápio com custos.</p>
+      ${msg ? `<p class="aviso erro">${esc(msg)}</p>` : ''}
+      <label class="c">Usuário<input id="l-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label class="c">Senha<input id="l-senha" type="password" autocomplete="current-password" required></label>
+      <button class="btn" id="l-entrar" type="submit">Entrar</button>
+    </form>`;
+    $('form-login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const b = $('l-entrar'); b.disabled = true; b.innerHTML = '<span class="carregando"></span> Entrando…';
+      try {
+        const j = await postar({ acao: 'login', usuario: $('l-usuario').value, senha: $('l-senha').value });
+        if (!j.ok) throw new Error(j.erro || 'Não foi possível entrar.');
+        login = j.resultado;
+        try { localStorage.setItem(CHAVE_LOGIN, JSON.stringify(login)); } catch (err) { /* só nesta aba */ }
+        location.reload();
+      } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = 'Entrar'; }
+    });
+  }
+
+  // ---------- Estado ----------
+  let itens = [];
+  let cfg = null;
+  let pref = { loja: '', cenario: 'atual', filtro: 'todos', ordem: 'cardapio' };
+  try { pref = Object.assign(pref, JSON.parse(localStorage.getItem(CHAVE_PREF)) || {}); } catch (e) { /* padrão */ }
+  let busca = '';
+  const guardarPref = () => { try { localStorage.setItem(CHAVE_PREF, JSON.stringify(pref)); } catch (e) { /* ok */ } };
+  const lojas = () => [...new Set(itens.map((x) => x.loja))].sort();
+  const CENARIOS = () => [['atual', 'Contrato atual']].concat(cfg && cfg.novo && cfg.novo.ativo ? [['novo', 'Novo contrato']] : []).concat([['digital', 'Cardápio digital']]);
+
+  // ---------- As contas ----------
+  // t = comissão + cartão + antecipação; f = comissão flexível por pedido; e = entrega grátis por pedido.
+  // Itens das categorias "sem valor por pedido" (bebidas, adicionais…) não pagam f nem e.
+  function taxas(cen, cat) {
+    if (!cfg) return null;
+    const c = cen === 'novo' ? cfg.novo : cfg.atual;
+    if (!c) return null;
+    const sem = (cfg.semPorPedido || []).includes(cat);
+    return { t: ((c.comissao || 0) + (cfg.cartao || 0) + (cfg.antecipacao || 0)) / 100, com: (c.comissao || 0) / 100,
+      f: sem ? 0 : (c.flex || 0), e: sem ? 0 : (c.entrega || 0), sem };
+  }
+  const baseDigital = () => (cfg && cfg.novo && cfg.novo.ativo ? 'novo' : 'atual');
+  function precoDigital(p, cat) { const x = taxas(baseDigital(), cat); return x ? Math.round((p * (1 - x.t) - x.f) * 100) / 100 : null; }
+  // Lucro e margem de um produto num cenário, a um preço p (no digital, p já é o preço digital).
+  function calcular(it, cen, p) {
+    const c = it.cmv;
+    if (p == null) p = cen === 'digital' ? precoDigital(it.preco, it.categoria) : it.preco;
+    if (p == null || c == null) return { p, lucro: null, margem: null };
+    if (cen === 'digital') { const l = p - c; return { p, lucro: l, margem: p ? l / p : null }; }
+    const x = taxas(cen, it.categoria);
+    if (!x) return { p, lucro: null, margem: null };
+    const l = p * (1 - x.t) - x.f - x.e - c;
+    return { p, lucro: l, margem: p ? l / p : null };
+  }
+  const corMargem = (m) => m == null ? 'cinza' : m >= 0.25 ? 'verde' : m >= 0.10 ? 'amarelo' : 'vermelho';
+
+  // ---------- Tela principal ----------
+  function desenhar() {
+    const ls = lojas();
+    if (!ls.includes(pref.loja)) pref.loja = ls[0] || '';
+    if (!CENARIOS().some((c) => c[0] === pref.cenario)) pref.cenario = 'atual';
+    $('titulo-loja').textContent = pref.loja || 'O Barracão';
+    const lj = $('lojas'); lj.replaceChildren();
+    ls.forEach((l) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.setAttribute('aria-pressed', String(l === pref.loja)); b.onclick = () => { pref.loja = l; guardarPref(); desenhar(); window.scrollTo(0, 0); }; lj.append(b); });
+    const cn = $('cenarios'); cn.replaceChildren();
+    CENARIOS().forEach(([id, nome]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = nome; b.setAttribute('aria-pressed', String(id === pref.cenario)); b.onclick = () => { pref.cenario = id; guardarPref(); desenhar(); }; cn.append(b); });
+    document.querySelectorAll('[data-filtro]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filtro === pref.filtro)));
+    document.querySelectorAll('[data-ordem]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ordem === pref.ordem)));
+
+    let vis = itens.filter((x) => x.loja === pref.loja);
+    const total = vis.length, pausados = vis.filter((x) => x.status === 'Pausado').length;
+    if (pref.filtro === 'ativos') vis = vis.filter((x) => x.status !== 'Pausado');
+    if (pref.filtro === 'pausados') vis = vis.filter((x) => x.status === 'Pausado');
+    if (busca) vis = vis.filter((x) => (x.produto + ' ' + x.categoria).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(busca));
+    const calc = new Map(vis.map((x) => [x, calcular(x, pref.cenario)]));
+
+    let html = '';
+    if (!cfg) html += `<div class="aviso">Cadastre as taxas do seu contrato com o iFood para ver o lucro e a margem. Até lá, aparecem só o CMV e o CMV % de cada produto.<br><button class="btn peq" type="button" data-abrir-taxas>Cadastrar taxas</button></div>`;
+    const semFicha = itens.filter((x) => x.loja === pref.loja && x.cmv == null).length;
+    html += `<p class="dica">${total} produtos · ${pausados} pausados${semFicha ? ` · <b>${semFicha} sem ficha (sem CMV)</b>` : ''}</p>`;
+
+    const abas = $('abas-lista'); abas.replaceChildren();
+    if (pref.ordem === 'cardapio') {
+      const cats = [];
+      vis.slice().sort((a, b) => (a.ordem || 999) - (b.ordem || 999)).forEach((x) => { if (!cats.includes(x.categoria)) cats.push(x.categoria); });
+      const ordemCats = ['Marmitas', 'Lanches', 'Pizzas', 'Pastéis', 'Combos', 'Porções', 'Bebidas', 'Sobremesas', 'Adicionais'];
+      cats.sort((a, b) => ((ordemCats.indexOf(a) + 1) || 99) - ((ordemCats.indexOf(b) + 1) || 99) || a.localeCompare(b));
+      cats.forEach((cat, i) => {
+        const daCat = vis.filter((x) => x.categoria === cat).sort((a, b) => (a.ordem || 999) - (b.ordem || 999) || a.produto.localeCompare(b.produto));
+        html += `<section class="cat" id="cat-${i}"><h2>${esc(cat || 'Sem categoria')}<small>${daCat.length}</small></h2><div class="lista">${daCat.map((x) => cartao(x, calc.get(x))).join('')}</div></section>`;
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = cat || 'Sem categoria';
+        b.onclick = () => document.getElementById('cat-' + i).scrollIntoView({ behavior: 'smooth' });
+        abas.append(b);
+      });
+      $('abas').hidden = !cats.length;
+    } else {
+      // Ranking único pela margem do cenário; produtos sem CMV num bloco separado no fim.
+      const com = vis.filter((x) => calc.get(x).margem != null).sort((a, b) => (calc.get(b).margem - calc.get(a).margem) * (pref.ordem === 'maior' ? 1 : -1));
+      const sem = vis.filter((x) => calc.get(x).margem == null);
+      html += `<section class="cat"><h2>${pref.ordem === 'maior' ? 'Da maior para a menor margem' : 'Da menor para a maior margem'}<small>${com.length}</small></h2><div class="lista">${com.map((x, i) => cartao(x, calc.get(x), i + 1)).join('')}</div></section>`;
+      if (sem.length) html += `<section class="cat"><h2>${cfg ? 'Sem ficha (sem CMV)' : 'Sem margem calculada'}<small>${sem.length}</small></h2><div class="lista">${sem.map((x) => cartao(x, calc.get(x))).join('')}</div></section>`;
+      $('abas').hidden = true;
+    }
+    if (!vis.length) html += '<div class="vazio">Nenhum produto neste filtro.</div>';
+    conteudo.innerHTML = html;
+    conteudo.querySelectorAll('[data-prod]').forEach((b) => { b.onclick = () => abrirProduto(itens.find((x) => x.loja === pref.loja && x.produto === b.dataset.prod)); });
+    const at = conteudo.querySelector('[data-abrir-taxas]'); if (at) at.onclick = abrirTaxas;
+  }
+
+  function cartao(x, r, pos) {
+    const iniciais = x.produto.replace(/[^A-Za-zÀ-ú ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+    const cmvPct = x.cmv != null && x.preco ? x.cmv / x.preco : null;
+    let contas;
+    if (x.cmv == null) contas = '<span class="pill cinza">sem ficha</span>';
+    else if (r.margem == null) contas = `<span>CMV <b>${R(x.cmv)}</b></span><span>CMV % <b>${P(cmvPct)}</b></span>`;
+    else contas = `<span>CMV <b>${R(x.cmv)}</b></span><span>Lucro <b>${R(r.lucro)}</b></span><span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span>`;
+    const precoMostrado = pref.cenario === 'digital' && r.p != null ? r.p : x.preco;
+    return `<button type="button" class="prod${x.status === 'Pausado' ? ' pausado' : ''}" data-prod="${esc(x.produto)}">
+      <div class="info">
+        <span class="nome">${pos ? `<span class="rank">${pos}º</span>` : ''}${esc(x.produto)}</span>
+        <span class="preco num">${R(precoMostrado)}${x.precoDe && pref.cenario !== 'digital' ? `<s>${R(x.precoDe)}</s>` : ''}${pos ? ` <span class="tag-cat">${esc(x.categoria)}</span>` : ''}${x.status === 'Pausado' ? ' <span class="pill cinza">pausado</span>' : ''}</span>
+        <span class="contas num">${contas}</span>
+      </div>
+      ${x.foto ? `<img class="foto" src="${esc(x.foto)}" alt="" loading="lazy">` : `<span class="foto" aria-hidden="true">${esc(iniciais)}</span>`}
+    </button>`;
+  }
+
+  // ---------- Detalhe do produto ----------
+  const dlg = $('dlg'), corpo = $('dlg-corpo');
+  function linhasConta(it, cen, p) {
+    const r = calcular(it, cen, p);
+    if (cen === 'digital') {
+      return `<table class="conta"><tbody>
+        <tr><td>Preço no cardápio digital <span class="suave">(iFood sem as taxas do ${baseDigital() === 'novo' ? 'novo contrato' : 'contrato atual'})</span></td><td>${R(r.p)}</td></tr>
+        <tr><td>CMV</td><td>− ${R(it.cmv)}</td></tr>
+        <tr><td class="suave" colspan="2">A entrega é cobrada do cliente, não desconta.</td></tr>
+        <tr class="total"><td>Lucro líquido</td><td>${R(r.lucro)}</td></tr>
+        <tr><td>Margem</td><td><span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span></td></tr></tbody></table>`;
+    }
+    const x = taxas(cen, it.categoria);
+    if (!x) return `<p class="aviso">Cadastre as taxas do iFood para ver a conta. CMV: ${R(it.cmv)}${it.preco ? ' (' + P(it.cmv / it.preco) + ' do preço)' : ''}.</p>`;
+    return `<table class="conta"><tbody>
+      <tr><td>Preço de venda</td><td>${R(r.p)}</td></tr>
+      <tr><td>Taxa percentual <span class="suave">(${P(x.t)}: comissão + cartão + antecipação)</span></td><td>− ${R(r.p * x.t)}</td></tr>
+      <tr><td>Comissão flexível <span class="suave">${x.sem ? '(não paga: vai sempre com outro pedido)' : '(por pedido)'}</span></td><td>${x.f ? '− ' + R(x.f) : '—'}</td></tr>
+      <tr><td>Entrega grátis <span class="suave">${x.sem ? '(não paga: vai sempre com outro pedido)' : '(por pedido)'}</span></td><td>${x.e ? '− ' + R(x.e) : '—'}</td></tr>
+      <tr><td>CMV</td><td>${it.cmv == null ? '<span class="pill cinza">sem ficha</span>' : '− ' + R(it.cmv)}</td></tr>
+      <tr class="total"><td>Lucro líquido</td><td>${R(r.lucro)}</td></tr>
+      <tr><td>Margem</td><td><span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span></td></tr></tbody></table>`;
+  }
+  function destaqueComparacao(it) {
+    if (it.cmv == null) return '';
+    if (pref.cenario === 'digital') {
+      const d = calcular(it, 'digital').lucro, i = calcular(it, baseDigital()).lucro;
+      if (d == null || i == null) return '';
+      const dif = d - i;
+      return `<div class="destaque ${dif >= 0 ? 'bom' : 'ruim'}"><span>Lucro ${dif >= 0 ? 'a mais' : 'a menos'} que no iFood</span><span class="num">${R(Math.abs(dif))}</span></div>`;
+    }
+    if (!(cfg && cfg.novo && cfg.novo.ativo)) return '';
+    const n = calcular(it, 'novo').lucro, a = calcular(it, 'atual').lucro;
+    if (n == null || a == null) return '';
+    const dif = n - a;
+    return `<div class="destaque ${dif >= 0 ? 'bom' : 'ruim'}"><span>Lucro ${dif >= 0 ? 'a mais' : 'a menos'} com o novo contrato</span><span class="num">${R(Math.abs(dif))}</span></div>`;
+  }
+  const CATS_PADRAO = ['Marmitas', 'Lanches', 'Pizzas', 'Pastéis', 'Combos', 'Porções', 'Bebidas', 'Sobremesas', 'Adicionais'];
+  function categorias() { return [...new Set(CATS_PADRAO.concat(itens.map((x) => x.categoria).filter(Boolean)))]; }
+
+  function abrirProduto(it) {
+    const cen = pref.cenario;
+    const nomeCen = (CENARIOS().find((c) => c[0] === cen) || [0, ''])[1];
+    corpo.innerHTML = `
+      <div class="dlg-cab"><div><p class="dica">${esc(it.loja)} · ${esc(it.categoria)} · ${esc(nomeCen)}</p><h2>${esc(it.produto)}</h2></div>
+        <button class="fechar" type="button" id="d-fechar" aria-label="Fechar">✕</button></div>
+      ${linhasConta(it, cen)}
+      ${destaqueComparacao(it)}
+      <div class="bloco">
+        <div class="acoes"><h3>Sugerir novo preço</h3><button class="btn sec peq" type="button" id="s-abrir">Simular</button></div>
+        <div id="s-corpo" hidden>
+          <div class="grade">
+            <label class="c">Novo preço (R$)<input id="s-preco" inputmode="decimal" autocomplete="off"></label>
+            <label class="c">Aplicar desconto de (%)<input id="s-desc" inputmode="decimal" autocomplete="off"></label>
+            <label class="c">CMV (R$)<input id="s-cmv" inputmode="decimal" autocomplete="off" value="${esc(paraCampo(it.cmv))}"></label>
+          </div>
+          <div id="s-res" style="margin-top:10px"></div>
+        </div>
+      </div>
+      <div class="bloco">
+        <h3>Editar produto</h3>
+        <div class="grade">
+          <label class="c">Preço (R$)<input id="e-preco" inputmode="decimal" value="${esc(paraCampo(it.preco))}"></label>
+          <label class="c">Preço "De" riscado (R$)<input id="e-precoDe" inputmode="decimal" value="${esc(paraCampo(it.precoDe))}" placeholder="sem oferta"></label>
+          <label class="c">CMV (R$)<input id="e-cmv" inputmode="decimal" value="${esc(paraCampo(it.cmv))}" placeholder="sem ficha"></label>
+          <label class="c">Categoria<select id="e-categoria">${categorias().map((c) => `<option ${c === it.categoria ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+          <label class="c">Status<select id="e-status"><option ${it.status !== 'Pausado' ? 'selected' : ''}>Ativo</option><option ${it.status === 'Pausado' ? 'selected' : ''}>Pausado</option></select></label>
+          <label class="c">Ordem no cardápio<input id="e-ordem" inputmode="numeric" value="${esc(it.ordem == null ? '' : it.ordem)}"></label>
+        </div>
+        <label class="c">De onde veio o custo<input id="e-fonte" value="${esc(it.fonte)}" placeholder="Ex.: ficha técnica, nota fiscal de 20/11"></label>
+        <label class="c">Observação<input id="e-obs" value="${esc(it.obs)}"></label>
+        <label class="c">Foto (endereço da imagem)<input id="e-foto" value="${esc(it.foto)}" placeholder="https://…"></label>
+        <p class="dica">${it.em ? `Última alteração: ${esc(it.em)}${it.por ? ' por ' + esc(it.por) : ''}.` : ''} Toda alteração fica guardada no histórico da planilha.</p>
+        <div class="acoes"><button class="btn perigo peq" type="button" id="e-excluir">Excluir produto</button><button class="btn" type="button" id="e-salvar">Salvar alterações</button></div>
+      </div>
+      <div class="bloco"><div class="acoes"><h3>Histórico</h3><button class="btn sec peq" type="button" id="h-ver">Ver alterações</button></div><div class="hist" id="hist" hidden></div></div>`;
+    dlg.showModal();
+    $('d-fechar').onclick = () => dlg.close();
+
+    // Simulador: preço e desconto se preenchem um ao outro, sempre sobre o preço atual do cenário.
+    const p0 = calcular(it, cen).p;
+    $('s-abrir').onclick = () => { $('s-corpo').hidden = false; $('s-abrir').hidden = true; $('s-preco').focus(); };
+    const simular = (origem) => {
+      const cmv = lerNumero($('s-cmv').value);
+      let p1 = lerNumero($('s-preco').value), d = lerNumero($('s-desc').value);
+      if (origem === 'preco' && p1 != null && p0) { d = (1 - p1 / p0) * 100; $('s-desc').value = paraCampo(Math.round(d * 100) / 100, 2); }
+      if (origem === 'desc' && d != null && p0 != null) { p1 = Math.round(p0 * (1 - d / 100) * 100) / 100; $('s-preco').value = paraCampo(p1, 2); }
+      if (p1 == null) { $('s-res').innerHTML = ''; return; }
+      const sim = Object.assign({}, it, { cmv });
+      const r1 = calcular(sim, cen, p1), r0 = calcular(sim, cen, p0);
+      const dif = r1.lucro != null && r0.lucro != null ? r1.lucro - r0.lucro : null;
+      const dd = p0 ? (1 - p1 / p0) * 100 : null;
+      $('s-res').innerHTML = `<table class="conta"><tbody>
+        <tr><td>Novo preço</td><td>${R(p1)}</td></tr>
+        <tr><td>${dd != null && dd < 0 ? 'Aumento' : 'Desconto'}</td><td>${dd == null ? '–' : Math.abs(dd).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'}</td></tr>
+        <tr class="total"><td>Lucro líquido</td><td>${R(r1.lucro)}</td></tr>
+        <tr><td>Margem</td><td><span class="pill ${corMargem(r1.margem)}">${P(r1.margem)}</span></td></tr>
+        <tr><td>Lucro vs. hoje</td><td style="color:${dif == null ? 'inherit' : dif >= 0 ? 'var(--verde)' : 'var(--vermelho)'}">${dif == null ? '–' : (dif >= 0 ? '+ ' : '− ') + R(Math.abs(dif))}</td></tr></tbody></table>`;
+    };
+    $('s-preco').oninput = () => simular('preco');
+    $('s-desc').oninput = () => simular('desc');
+    $('s-cmv').oninput = () => simular('');
+
+    $('e-salvar').onclick = async () => {
+      const campos = {};
+      const num = (id, campo) => {
+        const t = $(id).value.trim(); const n = lerNumero(t);
+        if (t && n == null) throw new Error('Valor inválido em "' + $(id).parentElement.firstChild.textContent.trim() + '". Use 12,50.');
+        if ((it[campo] == null ? null : Number(it[campo])) !== n) campos[campo] = n == null ? '' : n;
+      };
+      try { num('e-preco', 'preco'); num('e-precoDe', 'precoDe'); num('e-cmv', 'cmv'); num('e-ordem', 'ordem'); }
+      catch (e) { toast(e.message, true); return; }
+      ['categoria', 'status', 'fonte', 'obs', 'foto'].forEach((k) => { const v = $('e-' + k).value.trim(); if (v !== (it[k] || '')) campos[k] = v; });
+      if (campos.cmv !== undefined && campos.fonte === undefined && campos.cmv !== '') {
+        const f = $('e-fonte').value.trim();
+        campos.fonte = 'Editado no painel em ' + new Date().toLocaleDateString('pt-BR') + (f && !/^Editado no painel/.test(f) ? ' (antes: ' + f + ')' : '');
+      }
+      if (!Object.keys(campos).length) { toast('Nada mudou.'); return; }
+      const b = $('e-salvar'); b.disabled = true; b.innerHTML = '<span class="carregando"></span> Salvando…';
+      try {
+        await chamar('salvarItemCardapio', it.loja, it.produto, campos, false);
+        Object.keys(campos).forEach((k) => { it[k] = ['preco', 'precoDe', 'cmv', 'ordem'].includes(k) ? (campos[k] === '' ? null : campos[k]) : campos[k]; });
+        it.em = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); it.por = login && login.nome;
+        toast('Salvo na planilha'); dlg.close(); desenhar();
+      } catch (e) { toast('Não foi possível salvar: ' + e.message, true); b.disabled = false; b.textContent = 'Salvar alterações'; }
+    };
+    $('e-excluir').onclick = async () => {
+      const b = $('e-excluir');
+      if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Confirmar exclusão'; return; }
+      b.disabled = true;
+      try { await chamar('excluirItemCardapio', it.loja, it.produto); itens = itens.filter((x) => x !== it); toast('Produto excluído (fica guardado no histórico)'); dlg.close(); desenhar(); }
+      catch (e) { toast(e.message, true); b.disabled = false; }
+    };
+    $('h-ver').onclick = async () => {
+      const h = $('hist'); h.hidden = false; h.innerHTML = '<span><span class="carregando"></span> Buscando…</span>'; $('h-ver').hidden = true;
+      try {
+        const lista = await chamar('historicoCardapio', it.loja, it.produto);
+        const fmt = (v) => /^-?\d+(\.\d+)?$/.test(v) ? Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4 }) : v;
+        h.innerHTML = lista.length ? lista.map((x) => `<span><b>${esc(x.quando)}</b> · ${esc(x.quem || '—')} · ${esc(x.campo)}: ${esc(fmt(x.antes))} → <b>${esc(fmt(x.depois))}</b></span>`).join('') : '<span>Nenhuma alteração registrada ainda.</span>';
+      } catch (e) { h.textContent = 'Não consegui buscar o histórico: ' + e.message; }
+    };
+  }
+
+  // ---------- Taxas do iFood ----------
+  function abrirTaxas() {
+    const c = cfg || {};
+    const a = c.atual || {}, n = c.novo || {};
+    const sem = c.semPorPedido || ['Bebidas', 'Sobremesas', 'Adicionais'];
+    const v = (x) => x == null ? '' : paraCampo(x, 2);
+    corpo.innerHTML = `
+      <div class="dlg-cab"><h2>Taxas do iFood</h2><button class="fechar" type="button" id="d-fechar" aria-label="Fechar">✕</button></div>
+      <p class="dica">Valores do seu contrato. Toda mudança fica guardada no histórico da planilha.</p>
+      <div class="bloco"><h3>Valem para todos os cenários</h3><div class="grade">
+        <label class="c">Cartão (%)<input id="t-cartao" inputmode="decimal" value="${v(c.cartao)}" placeholder="ex.: 2,6"></label>
+        <label class="c">Antecipação (%)<input id="t-antecipacao" inputmode="decimal" value="${v(c.antecipacao)}" placeholder="0 se não antecipa"></label>
+        <label class="c">Pedido mínimo (R$)<input id="t-minimo" inputmode="decimal" value="${v(c.pedidoMinimo)}"></label>
+      </div></div>
+      <div class="bloco"><h3>Contrato atual</h3><div class="grade">
+        <label class="c">Comissão (%)<input id="t-a-comissao" inputmode="decimal" value="${v(a.comissao)}"></label>
+        <label class="c">Entrega grátis por pedido (R$)<input id="t-a-entrega" inputmode="decimal" value="${v(a.entrega)}" placeholder="0 se não paga"></label>
+        <label class="c">Comissão flexível por pedido (R$)<input id="t-a-flex" inputmode="decimal" value="${v(a.flex)}" placeholder="0 se não tem"></label>
+      </div></div>
+      <div class="bloco"><div class="acoes"><h3>Novo contrato</h3><label class="checks"><input type="checkbox" id="t-n-ativo" ${n.ativo ? 'checked' : ''}> comparar com um novo contrato</label></div>
+        <div class="grade" id="t-n" ${n.ativo ? '' : 'hidden'}>
+          <label class="c">Comissão (%)<input id="t-n-comissao" inputmode="decimal" value="${v(n.comissao)}"></label>
+          <label class="c">Entrega grátis por pedido (R$)<input id="t-n-entrega" inputmode="decimal" value="${v(n.entrega)}"></label>
+          <label class="c">Comissão flexível por pedido (R$)<input id="t-n-flex" inputmode="decimal" value="${v(n.flex)}"></label>
+        </div>
+        <p class="dica">O cardápio digital usa as taxas do novo contrato quando ele está ligado; senão, as do contrato atual.</p></div>
+      <div class="bloco"><h3>Categorias que vão sempre junto de outro pedido</h3>
+        <p class="dica">Ficam abaixo do pedido mínimo, então não descontam a entrega grátis nem a comissão flexível (cobradas uma vez por pedido).</p>
+        <div class="checks">${categorias().map((cat) => `<label><input type="checkbox" data-sem="${esc(cat)}" ${sem.includes(cat) ? 'checked' : ''}> ${esc(cat)}</label>`).join('')}</div></div>
+      <div class="acoes"><span></span><button class="btn" type="button" id="t-salvar">Salvar taxas</button></div>`;
+    dlg.showModal();
+    $('d-fechar').onclick = () => dlg.close();
+    $('t-n-ativo').onchange = () => { $('t-n').hidden = !$('t-n-ativo').checked; };
+    $('t-salvar').onclick = async () => {
+      const ler = (id, obrig) => { const t = $(id).value.trim(); const x = lerNumero(t); if ((t && x == null) || (obrig && x == null)) throw new Error('Preencha "' + $(id).parentElement.firstChild.textContent.trim() + '" com um número.'); return x == null ? 0 : x; };
+      let novo;
+      try {
+        novo = { cartao: ler('t-cartao', true), antecipacao: ler('t-antecipacao'), pedidoMinimo: ler('t-minimo'),
+          atual: { comissao: ler('t-a-comissao', true), entrega: ler('t-a-entrega'), flex: ler('t-a-flex') },
+          novo: { ativo: $('t-n-ativo').checked, comissao: $('t-n-ativo').checked ? ler('t-n-comissao', true) : ler('t-n-comissao'), entrega: ler('t-n-entrega'), flex: ler('t-n-flex') },
+          semPorPedido: [...corpo.querySelectorAll('[data-sem]')].filter((x) => x.checked).map((x) => x.dataset.sem) };
+      } catch (e) { toast(e.message, true); return; }
+      const b = $('t-salvar'); b.disabled = true; b.innerHTML = '<span class="carregando"></span> Salvando…';
+      try { cfg = await chamar('salvarConfigCardapio', novo); toast('Taxas salvas'); dlg.close(); desenhar(); }
+      catch (e) { toast('Não foi possível salvar: ' + e.message, true); b.disabled = false; b.textContent = 'Salvar taxas'; }
+    };
+  }
+
+  // ---------- Produto novo ----------
+  function abrirNovo() {
+    corpo.innerHTML = `
+      <div class="dlg-cab"><h2>Novo produto · ${esc(pref.loja)}</h2><button class="fechar" type="button" id="d-fechar" aria-label="Fechar">✕</button></div>
+      <label class="c">Nome (igual ao iFood)<input id="n-produto"></label>
+      <div class="grade">
+        <label class="c">Categoria<select id="n-categoria">${categorias().map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
+        <label class="c">Preço (R$)<input id="n-preco" inputmode="decimal"></label>
+        <label class="c">CMV (R$)<input id="n-cmv" inputmode="decimal" placeholder="sem ficha"></label>
+      </div>
+      <label class="c">De onde veio o custo<input id="n-fonte"></label>
+      <div class="acoes"><span></span><button class="btn" type="button" id="n-salvar">Adicionar</button></div>`;
+    dlg.showModal();
+    $('d-fechar').onclick = () => dlg.close();
+    $('n-salvar').onclick = async () => {
+      const produto = $('n-produto').value.trim(), preco = lerNumero($('n-preco').value), cmv = lerNumero($('n-cmv').value);
+      if (!produto) { toast('Digite o nome do produto.', true); return; }
+      if (preco == null) { toast('Digite o preço, como 29,90.', true); return; }
+      const campos = { categoria: $('n-categoria').value, preco, cmv: cmv == null ? '' : cmv, fonte: $('n-fonte').value.trim(), status: 'Ativo', ordem: 999 };
+      const b = $('n-salvar'); b.disabled = true;
+      try {
+        await chamar('salvarItemCardapio', pref.loja, produto, campos, true);
+        itens.push({ loja: pref.loja, produto, categoria: campos.categoria, ordem: 999, preco, precoDe: null, status: 'Ativo', cmv, fonte: campos.fonte, obs: '', foto: '', em: '', por: login && login.nome });
+        toast('Produto adicionado'); dlg.close(); desenhar();
+      } catch (e) { toast(e.message, true); b.disabled = false; }
+    };
+  }
+
+  // ---------- Início ----------
+  document.querySelectorAll('[data-filtro]').forEach((b) => { b.onclick = () => { pref.filtro = b.dataset.filtro; guardarPref(); desenhar(); }; });
+  document.querySelectorAll('[data-ordem]').forEach((b) => { b.onclick = () => { pref.ordem = b.dataset.ordem; guardarPref(); desenhar(); }; });
+  let buscaTimer = null;
+  $('busca').addEventListener('input', (e) => { clearTimeout(buscaTimer); buscaTimer = setTimeout(() => { busca = e.target.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); desenhar(); }, 150); });
+  $('btn-taxas').onclick = abrirTaxas;
+  $('btn-novo').onclick = abrirNovo;
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+
+  (async () => {
+    if (!(login && login.token)) { telaLogin(''); return; }
+    const bs = $('btn-sair'); bs.hidden = false; bs.textContent = (login.nome ? login.nome.split(' ')[0] + ' · ' : '') + 'Sair'; bs.onclick = () => sair('');
+    try {
+      const r = await chamar('carregarCardapio');
+      itens = r.itens || []; cfg = r.config || null;
+      $('barra').hidden = false;
+      if (!itens.length) { conteudo.innerHTML = '<div class="vazio">Nenhum produto cadastrado ainda. Toque em <b>+ Produto</b> para incluir o primeiro.</div>'; return; }
+      desenhar();
+    } catch (err) {
+      if (!login) return;
+      conteudo.innerHTML = `<p class="aviso erro">${/acesso a esta parte/.test(err.message) ? 'Seu usuário não tem acesso ao cardápio com custos. Só quem tem Acesso total entra aqui.' : /Função desconhecida/.test(err.message) ? 'Falta atualizar o código do painel no Google (versão 10). Cole o Codigo.gs novo e publique uma nova versão.' : 'Não consegui carregar o cardápio: ' + esc(err.message)}</p>`;
+    }
+  })();
+})();
+</script>
+</body>
+</html>

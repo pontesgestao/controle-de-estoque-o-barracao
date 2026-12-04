@@ -133,6 +133,9 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
 .ficha input.preco-ins { width: 84px; min-width: 0; text-align: right; }
 .ficha .tot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--tinta); }
 .tabela-rolar { overflow-x: auto; }
+.conta-edit { white-space: nowrap; }
+.conta-input { width: 72px; text-align: right; border: 1.5px dashed var(--marca); border-radius: 7px; padding: 3px 6px; font-weight: 800; background: var(--marca-suave); color: var(--tinta); }
+.conta-input:focus { outline: none; border-style: solid; background: var(--cartao); }
 .btn-link { border: 0; background: none; padding: 0; color: var(--marca-forte); font-weight: 800; text-decoration: underline; cursor: pointer; font-size: inherit; }
 .escolha { position: relative; }
 .sugestoes { position: fixed; z-index: 80; background: var(--cartao); border: 1.5px solid var(--marca); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.22); overflow-y: auto; }
@@ -402,7 +405,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       return `<table class="conta"><tbody>
         <tr><td>Preço no cardápio digital <span class="suave">(iFood sem as taxas do ${baseDigital() === 'novo' ? 'novo contrato' : 'contrato atual'})</span></td><td>${R(r.p)}</td></tr>
         <tr><td>CMV</td><td>− ${R(it.cmv)}</td></tr>
-        <tr><td>Embalagem <span class="suave">${it.embalagem != null ? '(deste produto)' : '(padrão)'}</span></td><td>${embalagemDe(it) ? '− ' + R(embalagemDe(it)) : '—'}</td></tr>
+        <tr><td>Embalagem <span class="suave">${it.embalagem != null ? '(deste produto)' : '(padrão: toque no valor para mudar)'}</span></td><td><label class="conta-edit">− R$ <input class="conta-input num" data-emb inputmode="decimal" value="${esc(paraCampo(embalagemDe(it)))}" aria-label="Embalagem deste produto (R$)"></label></td></tr>
         <tr><td class="suave" colspan="2">A entrega é cobrada do cliente, não desconta.</td></tr>
         <tr class="total"><td>Lucro líquido</td><td>${R(r.lucro)}</td></tr>
         <tr><td>Margem</td><td><span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span></td></tr></tbody></table>`;
@@ -416,7 +419,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       <tr><td>Comissão flexível <span class="suave">${x.sem ? '(não paga: vai sempre com outro pedido)' : '(por pedido)'}</span></td><td>${x.f ? '− ' + R(x.f) : '—'}</td></tr>
       <tr><td>Entrega grátis <span class="suave">${x.semEntrega ? '(não paga: produto sem entrega grátis)' : x.sem ? '(não paga: vai sempre com outro pedido)' : '(por pedido)'}</span></td><td>${x.e ? '− ' + R(x.e) : '—'}</td></tr>
       <tr><td>CMV</td><td>${it.cmv == null ? '<span class="pill cinza">sem ficha</span>' : '− ' + R(it.cmv)}</td></tr>
-      <tr><td>Embalagem <span class="suave">${it.embalagem != null ? '(deste produto)' : '(padrão)'}</span></td><td>${embalagemDe(it) ? '− ' + R(embalagemDe(it)) : '—'}</td></tr>
+      <tr><td>Embalagem <span class="suave">${it.embalagem != null ? '(deste produto)' : '(padrão: toque no valor para mudar)'}</span></td><td><label class="conta-edit">− R$ <input class="conta-input num" data-emb inputmode="decimal" value="${esc(paraCampo(embalagemDe(it)))}" aria-label="Embalagem deste produto (R$)"></label></td></tr>
       <tr class="total"><td>Lucro líquido</td><td>${R(r.lucro)}</td></tr>
       <tr><td>Margem</td><td><span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span></td></tr></tbody></table>`;
   }
@@ -481,6 +484,25 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
     dlg.showModal();
     $('d-fechar').onclick = () => dlg.close();
     montarFicha(it);
+    // Embalagem editável direto na conta: salva ao sair do campo ou com Enter.
+    corpo.querySelectorAll('[data-emb]').forEach((inp) => {
+      inp.addEventListener('focus', () => { inp.select(); setTimeout(() => inp.select(), 0); });
+      inp.addEventListener('mouseup', (e) => e.preventDefault());
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+      inp.addEventListener('change', async () => {
+        const t = inp.value.trim(), n = lerNumero(t);
+        if (t && n == null) { toast('Digite a embalagem como 1,50.', true); inp.value = paraCampo(embalagemDe(it)); return; }
+        const novo = n == null ? '' : n;   // vazio volta ao padrão
+        if ((it.embalagem == null && (novo === '' || novo === embalagemPadrao())) || novo === it.embalagem) { inp.value = paraCampo(embalagemDe(it)); return; }
+        inp.disabled = true;
+        try {
+          await chamar('salvarItemCardapio', it.loja, it.produto, { embalagem: novo }, false);
+          it.embalagem = novo === '' ? null : novo;
+          toast(novo === '' ? 'Embalagem voltou ao padrão' : 'Embalagem salva: ' + R(novo));
+          desenhar(); dlg.close(); abrirProduto(it);
+        } catch (e) { toast('Não foi possível salvar: ' + e.message, true); inp.disabled = false; inp.value = paraCampo(embalagemDe(it)); }
+      });
+    });
     const mp = $('e-mudar-padrao');
     if (mp) mp.onclick = () => { dlg.close(); abrirTaxas(); setTimeout(() => { const t = $('t-embalagem'); if (t) { t.focus(); t.select(); } }, 50); };
 

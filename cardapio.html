@@ -301,14 +301,17 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
   const baseDigital = () => (cfg && cfg.novo && cfg.novo.ativo ? 'novo' : 'atual');
   function precoDigital(p, cat) { const x = taxas(baseDigital(), cat); return x ? Math.round((p * (1 - x.t) - x.f) * 100) / 100 : null; }
   // Lucro e margem de um produto num cenário, a um preço p (no digital, p já é o preço digital).
+  // Embalagem: o valor digitado no produto ou, se vazio, o padrão das taxas (R$ 1,00).
+  const embalagemPadrao = () => (cfg && cfg.embalagem != null ? cfg.embalagem : 1);
+  const embalagemDe = (it) => (it.embalagem != null ? it.embalagem : embalagemPadrao());
   function calcular(it, cen, p) {
-    const c = it.cmv;
+    const c = it.cmv, emb = embalagemDe(it);
     if (p == null) p = cen === 'digital' ? precoDigital(it.preco, it.categoria) : it.preco;
     if (p == null || c == null) return { p, lucro: null, margem: null };
-    if (cen === 'digital') { const l = p - c; return { p, lucro: l, margem: p ? l / p : null }; }
+    if (cen === 'digital') { const l = p - c - emb; return { p, lucro: l, margem: p ? l / p : null }; }
     const x = taxas(cen, it.categoria);
     if (!x) return { p, lucro: null, margem: null };
-    const l = p * (1 - x.t) - x.f - x.e - c;
+    const l = p * (1 - x.t) - x.f - x.e - c - emb;
     return { p, lucro: l, margem: p ? l / p : null };
   }
   const corMargem = (m) => m == null ? 'cinza' : m >= 0.25 ? 'verde' : m >= 0.10 ? 'amarelo' : 'vermelho';
@@ -392,6 +395,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       return `<table class="conta"><tbody>
         <tr><td>Preço no cardápio digital <span class="suave">(iFood sem as taxas do ${baseDigital() === 'novo' ? 'novo contrato' : 'contrato atual'})</span></td><td>${R(r.p)}</td></tr>
         <tr><td>CMV</td><td>− ${R(it.cmv)}</td></tr>
+        <tr><td>Embalagem <span class="suave">${it.embalagem != null ? '(deste produto)' : '(padrão)'}</span></td><td>${embalagemDe(it) ? '− ' + R(embalagemDe(it)) : '—'}</td></tr>
         <tr><td class="suave" colspan="2">A entrega é cobrada do cliente, não desconta.</td></tr>
         <tr class="total"><td>Lucro líquido</td><td>${R(r.lucro)}</td></tr>
         <tr><td>Margem</td><td><span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span></td></tr></tbody></table>`;
@@ -404,6 +408,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       <tr><td>Comissão flexível <span class="suave">${x.sem ? '(não paga: vai sempre com outro pedido)' : '(por pedido)'}</span></td><td>${x.f ? '− ' + R(x.f) : '—'}</td></tr>
       <tr><td>Entrega grátis <span class="suave">${x.sem ? '(não paga: vai sempre com outro pedido)' : '(por pedido)'}</span></td><td>${x.e ? '− ' + R(x.e) : '—'}</td></tr>
       <tr><td>CMV</td><td>${it.cmv == null ? '<span class="pill cinza">sem ficha</span>' : '− ' + R(it.cmv)}</td></tr>
+      <tr><td>Embalagem <span class="suave">${it.embalagem != null ? '(deste produto)' : '(padrão)'}</span></td><td>${embalagemDe(it) ? '− ' + R(embalagemDe(it)) : '—'}</td></tr>
       <tr class="total"><td>Lucro líquido</td><td>${R(r.lucro)}</td></tr>
       <tr><td>Margem</td><td><span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span></td></tr></tbody></table>`;
   }
@@ -452,6 +457,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
           <label class="c">CMV (R$)<input id="e-cmv" inputmode="decimal" value="${esc(paraCampo(it.cmv))}" placeholder="sem ficha" ${fichaDe(it).length ? 'disabled title="Calculado pela ficha técnica"' : ''}></label>
           <label class="c">Categoria<select id="e-categoria">${categorias().map((c) => `<option ${c === it.categoria ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
           <label class="c">Status<select id="e-status"><option ${it.status !== 'Pausado' ? 'selected' : ''}>Ativo</option><option ${it.status === 'Pausado' ? 'selected' : ''}>Pausado</option></select></label>
+          <label class="c">Embalagem (R$)<input id="e-embalagem" inputmode="decimal" value="${esc(paraCampo(it.embalagem))}" placeholder="padrão ${esc(paraCampo(embalagemPadrao(), 2))}"></label>
           <label class="c">Ordem no cardápio<input id="e-ordem" inputmode="numeric" value="${esc(it.ordem == null ? '' : it.ordem)}"></label>
         </div>
         <label class="c">De onde veio o custo<input id="e-fonte" value="${esc(it.fonte)}" placeholder="Ex.: ficha técnica, nota fiscal de 20/11"></label>
@@ -496,7 +502,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
         if (t && n == null) throw new Error('Valor inválido em "' + $(id).parentElement.firstChild.textContent.trim() + '". Use 12,50.');
         if ((it[campo] == null ? null : Number(it[campo])) !== n) campos[campo] = n == null ? '' : n;
       };
-      try { num('e-preco', 'preco'); num('e-precoDe', 'precoDe'); num('e-cmv', 'cmv'); num('e-ordem', 'ordem'); }
+      try { num('e-preco', 'preco'); num('e-precoDe', 'precoDe'); num('e-cmv', 'cmv'); num('e-embalagem', 'embalagem'); num('e-ordem', 'ordem'); }
       catch (e) { toast(e.message, true); return; }
       ['categoria', 'status', 'fonte', 'obs', 'foto'].forEach((k) => { const v = $('e-' + k).value.trim(); if (v !== (it[k] || '')) campos[k] = v; });
       if (campos.cmv !== undefined && campos.fonte === undefined && campos.cmv !== '') {
@@ -507,7 +513,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       const b = $('e-salvar'); b.disabled = true; b.innerHTML = '<span class="carregando"></span> Salvando…';
       try {
         await chamar('salvarItemCardapio', it.loja, it.produto, campos, false);
-        Object.keys(campos).forEach((k) => { it[k] = ['preco', 'precoDe', 'cmv', 'ordem'].includes(k) ? (campos[k] === '' ? null : campos[k]) : campos[k]; });
+        Object.keys(campos).forEach((k) => { it[k] = ['preco', 'precoDe', 'cmv', 'embalagem', 'ordem'].includes(k) ? (campos[k] === '' ? null : campos[k]) : campos[k]; });
         it.em = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); it.por = login && login.nome;
         toast('Salvo na planilha'); dlg.close(); desenhar();
       } catch (e) { toast('Não foi possível salvar: ' + e.message, true); b.disabled = false; b.textContent = 'Salvar alterações'; }
@@ -561,7 +567,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
           <tbody>${corpoT}<tr class="tot"><td colspan="4">CMV pela ficha</td><td class="r num">${R(total)}</td><td></td></tr></tbody></table></div>
           <p class="dica">Com este CMV: lucro de <b>${R(r.lucro)}</b> e margem de <span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span> no cenário escolhido. "Preço cheio" é o preço do kg, da unidade ou do litro do insumo; mudar aqui muda em todas as fichas.</p>`
         : '<p class="dica">Sem ficha técnica. Toque em <b>+ Insumo</b> e monte a receita: o CMV passa a ser calculado por ela.</p>'}
-        ${insumos.length ? '' : '<p class="aviso erro">A lista de insumos não chegou. Falta atualizar o código do painel no Google para a versão 11 (Implantar → Gerenciar implantações → Nova versão).</p>'}
+        ${insumos.length ? '' : '<p class="aviso erro">A lista de insumos não chegou. Falta atualizar o código do painel no Google para a versão 12 (Implantar → Gerenciar implantações → Nova versão).</p>'}
         ${linhas.length || fichaDe(it).length ? '<div class="acoes"><span></span><button class="btn" type="button" id="f-salvar">Salvar ficha técnica</button></div>' : ''}`;
       $('f-add').onclick = () => { linhas.push({ insumo: '', qtd: '' }); desenharFicha(); const ns = bloco.querySelectorAll('[data-c="nome"]'); ns[ns.length - 1].focus(); };
       if (linhas.length && !$('f-salvar')) { /* ficha nova: botão salvar aparece com a primeira linha */ }
@@ -694,7 +700,8 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
         <label class="c">Cartão (%)<input id="t-cartao" inputmode="decimal" value="${v(c.cartao)}" placeholder="ex.: 2,6"></label>
         <label class="c">Antecipação (%)<input id="t-antecipacao" inputmode="decimal" value="${v(c.antecipacao)}" placeholder="0 se não antecipa"></label>
         <label class="c">Pedido mínimo (R$)<input id="t-minimo" inputmode="decimal" value="${v(c.pedidoMinimo)}"></label>
-      </div></div>
+        <label class="c">Embalagem padrão por produto (R$)<input id="t-embalagem" inputmode="decimal" value="${v(c.embalagem == null ? 1 : c.embalagem)}"></label>
+      </div><p class="dica">A embalagem padrão vale para todo produto sem valor próprio. Para um produto diferente, digite no campo "Embalagem" dele.</p></div>
       <div class="bloco"><h3>Contrato atual</h3><div class="grade">
         <label class="c">Comissão (%)<input id="t-a-comissao" inputmode="decimal" value="${v(a.comissao)}"></label>
         <label class="c">Entrega grátis por pedido (R$)<input id="t-a-entrega" inputmode="decimal" value="${v(a.entrega)}" placeholder="0 se não paga"></label>
@@ -718,7 +725,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       const ler = (id, obrig) => { const t = $(id).value.trim(); const x = lerNumero(t); if ((t && x == null) || (obrig && x == null)) throw new Error('Preencha "' + $(id).parentElement.firstChild.textContent.trim() + '" com um número.'); return x == null ? 0 : x; };
       let novo;
       try {
-        novo = { cartao: ler('t-cartao', true), antecipacao: ler('t-antecipacao'), pedidoMinimo: ler('t-minimo'),
+        novo = { cartao: ler('t-cartao', true), antecipacao: ler('t-antecipacao'), pedidoMinimo: ler('t-minimo'), embalagem: ler('t-embalagem'),
           atual: { comissao: ler('t-a-comissao', true), entrega: ler('t-a-entrega'), flex: ler('t-a-flex') },
           novo: { ativo: $('t-n-ativo').checked, comissao: $('t-n-ativo').checked ? ler('t-n-comissao', true) : ler('t-n-comissao'), entrega: ler('t-n-entrega'), flex: ler('t-n-flex') },
           semPorPedido: [...corpo.querySelectorAll('[data-sem]')].filter((x) => x.checked).map((x) => x.dataset.sem) };
@@ -778,7 +785,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       desenhar();
     } catch (err) {
       if (!login) return;
-      conteudo.innerHTML = `<p class="aviso erro">${/acesso a esta parte/.test(err.message) ? 'Seu usuário não tem acesso ao cardápio com custos. Só quem tem Acesso total entra aqui.' : /Função desconhecida/.test(err.message) ? 'Falta atualizar o código do painel no Google (versão 11). Cole o Codigo.gs novo e publique uma nova versão.' : 'Não consegui carregar o cardápio: ' + esc(err.message)}</p>`;
+      conteudo.innerHTML = `<p class="aviso erro">${/acesso a esta parte/.test(err.message) ? 'Seu usuário não tem acesso ao cardápio com custos. Só quem tem Acesso total entra aqui.' : /Função desconhecida/.test(err.message) ? 'Falta atualizar o código do painel no Google (versão 12). Cole o Codigo.gs novo e publique uma nova versão.' : 'Não consegui carregar o cardápio: ' + esc(err.message)}</p>`;
     }
   })();
 })();

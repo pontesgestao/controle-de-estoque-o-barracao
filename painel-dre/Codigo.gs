@@ -30,6 +30,10 @@ const CAB_CARDAPIO = ['Loja', 'Produto', 'Categoria', 'Ordem', 'Preço (R$)', 'P
   'Fonte do custo', 'Obs', 'Foto', 'Atualizado em', 'Atualizado por'];
 const ABA_CARDAPIO_HIST = 'Cardápio histórico';
 const CAB_CARDAPIO_HIST = ['Quando', 'Quem', 'Loja', 'Produto', 'Campo', 'Antes', 'Depois'];
+const ABA_INSUMOS = 'Insumos';
+const CAB_INSUMOS = ['ID', 'Insumo', 'Unidade', 'Preço por unidade (R$)', 'Fonte', 'Atualizado em', 'Atualizado por'];
+const ABA_FICHAS = 'Fichas técnicas';
+const CAB_FICHAS = ['Loja', 'Produto', 'Insumo ID', 'Insumo', 'Quantidade', 'Atualizado em', 'Atualizado por'];
 const ABA_EQUIPE = 'Equipe';
 const CAB_EQUIPE = ['Tipo', 'ID', 'Nome', 'Dados', 'Atualizado em'];
 const ABA_CONTAS = 'Contas a pagar';
@@ -41,7 +45,7 @@ const PASTA_FOTOS = 'O Barracão - Notas fiscais';
 
 // Versão desta parte do código (a que fica colada no Google). A tela avisa
 // quando precisa de uma versão mais nova.
-const VERSAO_SERVIDOR = 10;
+const VERSAO_SERVIDOR = 11;
 
 // A tela do painel vem do GitHub a cada abertura, assim as melhorias chegam
 // sem precisar colar nada. Sem conexão com o GitHub, usa a cópia local "Painel".
@@ -134,7 +138,7 @@ const FUNCOES = {
   testarTelegram: 'admin', salvarUsuario: 'admin', removerUsuario: 'admin',
   carregarEquipe: 'admin', salvarItemEquipe: 'admin', excluirItemEquipe: 'admin',
   carregarCardapio: 'admin', salvarItemCardapio: 'admin', excluirItemCardapio: 'admin', salvarConfigCardapio: 'admin',
-  historicoCardapio: 'admin',
+  historicoCardapio: 'admin', salvarInsumo: 'admin', excluirInsumo: 'admin', salvarFicha: 'admin',
 };
 const IMPLEMENTACAO = {
   obterConfig: function () { return obterConfig_(); }, carregarDados: function () { return carregarDados_(); },
@@ -149,6 +153,7 @@ const IMPLEMENTACAO = {
   carregarEquipe: function () { return carregarEquipe_(); }, salvarItemEquipe: salvarItemEquipe_, excluirItemEquipe: excluirItemEquipe_,
   carregarCardapio: function () { return carregarCardapio_(); }, salvarItemCardapio: salvarItemCardapio_,
   excluirItemCardapio: excluirItemCardapio_, salvarConfigCardapio: salvarConfigCardapio_, historicoCardapio: historicoCardapio_,
+  salvarInsumo: salvarInsumo_, excluirInsumo: excluirInsumo_, salvarFicha: salvarFicha_,
 };
 
 /** Chamada pela tela aberta no link do Google (google.script.run). */
@@ -624,8 +629,15 @@ function numOuVazio_(v) {
   return isFinite(n) ? Math.round(n * 10000) / 10000 : '';
 }
 
+// Taxas do contrato do Barracão com o iFood (informadas pelo dono em dez/2026).
+// Valem até alguém salvar outras na tela "Taxas do iFood".
+const CARDAPIO_CONFIG_PADRAO = { cartao: 3.49, antecipacao: 1.99, pedidoMinimo: 0,
+  atual: { comissao: 23, entrega: 5, flex: 0 }, novo: { ativo: false, comissao: 0, entrega: 0, flex: 0 },
+  semPorPedido: ['Bebidas', 'Sobremesas', 'Adicionais'] };
 function configCardapio_() {
-  try { return JSON.parse(props_().getProperty('CARDAPIO_CONFIG') || 'null'); } catch (e) { return null; }
+  let c = null;
+  try { c = JSON.parse(props_().getProperty('CARDAPIO_CONFIG') || 'null'); } catch (e) { c = null; }
+  return c || CARDAPIO_CONFIG_PADRAO;
 }
 
 function carregarCardapio_() {
@@ -637,7 +649,13 @@ function carregarCardapio_() {
       foto: String(r[10]), em: r[11] instanceof Date ? Utilities.formatDate(r[11], tz, 'dd/MM/yyyy HH:mm') : String(r[11] || ''),
       por: String(r[12] || '') };
   });
-  return { itens: itens, config: configCardapio_() };
+  const insumos = linhas_(ss, ABA_INSUMOS, CAB_INSUMOS).filter(function (r) { return r[0]; }).map(function (r) {
+    return { id: String(r[0]), nome: String(r[1]), unidade: String(r[2]), preco: num_(r[3]), fonte: String(r[4]) };
+  });
+  const fichas = linhas_(ss, ABA_FICHAS, CAB_FICHAS).filter(function (r) { return r[0] && r[2]; }).map(function (r) {
+    return { loja: String(r[0]), produto: String(r[1]), insumo: String(r[2]), qtd: num_(r[4]) };
+  });
+  return { itens: itens, config: configCardapio_(), insumos: insumos, fichas: fichas };
 }
 
 function registrarHistorico_(ss, linhas) {
@@ -712,6 +730,145 @@ function salvarConfigCardapio_(cfg) {
   registrarHistorico_(planilha_(), [[new Date(), CTX ? CTX.nome : '', '(todas)', '(taxas do iFood)', 'Configuração',
     antes ? JSON.stringify(antes) : '(vazio)', JSON.stringify(limpo)]]);
   return limpo;
+}
+
+// ----- Insumos e fichas técnicas -----
+// CMV de um produto com ficha = soma de (quantidade × preço por unidade do
+// insumo). O servidor grava esse CMV na aba Cardápio sempre que a ficha ou o
+// preço de um insumo muda, com registro no histórico.
+
+function mapaInsumos_(ss) {
+  const m = {};
+  linhas_(ss, ABA_INSUMOS, CAB_INSUMOS).forEach(function (r) { if (r[0]) m[String(r[0])] = { nome: String(r[1]), unidade: String(r[2]), preco: num_(r[3]) }; });
+  return m;
+}
+
+// Recalcula e grava o CMV dos produtos com ficha (todos, ou só os que usam um insumo).
+function recalcularCmvFichas_(ss, soInsumo, motivo) {
+  const ins = mapaInsumos_(ss);
+  const fichas = {};
+  linhas_(ss, ABA_FICHAS, CAB_FICHAS).forEach(function (r) {
+    if (!r[0] || !r[2]) return;
+    const k = String(r[0]) + '\u0001' + String(r[1]);
+    (fichas[k] = fichas[k] || []).push({ insumo: String(r[2]), qtd: Number(r[4]) || 0 });
+  });
+  const aba = aba_(ss, ABA_CARDAPIO, CAB_CARDAPIO);
+  const valores = aba.getDataRange().getValues();
+  const agora = new Date(), quem = CTX ? CTX.nome : '';
+  const hist = [];
+  for (let i = 1; i < valores.length; i++) {
+    const k = String(valores[i][0]) + '\u0001' + String(valores[i][1]);
+    const f = fichas[k];
+    if (!f || !f.length) continue;
+    if (soInsumo && !f.some(function (l) { return l.insumo === soInsumo; })) continue;
+    let total = 0;
+    f.forEach(function (l) { const x = ins[l.insumo]; total += l.qtd * (x && x.preco ? x.preco : 0); });
+    total = Math.round(total * 10000) / 10000;
+    if (String(valores[i][7]) === String(total) && String(valores[i][8]) === 'Ficha técnica') continue;
+    hist.push([agora, quem, valores[i][0], valores[i][1], CAB_CARDAPIO[7], valores[i][7] === '' ? '(vazio)' : valores[i][7], total + ' (' + motivo + ')']);
+    valores[i][7] = total; valores[i][8] = 'Ficha técnica'; valores[i][11] = agora; valores[i][12] = quem;
+    aba.getRange(i + 1, 1, 1, CAB_CARDAPIO.length).setValues([valores[i].slice(0, CAB_CARDAPIO.length)]);
+  }
+  registrarHistorico_(ss, hist);
+  return hist.length;
+}
+
+/** Cria (id vazio) ou altera um insumo: { nome, unidade, preco, fonte }. */
+function salvarInsumo_(id, d) {
+  const nome = String(d && d.nome || '').trim();
+  if (!nome) throw new Error('Digite o nome do insumo.');
+  const preco = numOuVazio_(d.preco);
+  if (preco === '' || preco < 0) throw new Error('Digite o preço cheio do insumo (por kg, unidade ou litro).');
+  const unidade = String(d.unidade || 'UN').toUpperCase().slice(0, 5);
+  const ss = planilha_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const aba = aba_(ss, ABA_INSUMOS, CAB_INSUMOS);
+    const valores = aba.getDataRange().getValues();
+    let i = -1;
+    for (let k = 1; k < valores.length; k++) {
+      if (id && String(valores[k][0]) === String(id)) i = k;
+      else if (String(valores[k][1]).toLowerCase() === nome.toLowerCase()) throw new Error('Já existe um insumo com este nome.');
+    }
+    if (id && i < 0) throw new Error('Insumo não encontrado. Recarregue a página.');
+    const agora = new Date(), quem = CTX ? CTX.nome : '';
+    const antes = i >= 0 ? valores[i] : null;
+    const novoId = id || 'i' + Utilities.getUuid().slice(0, 8);
+    const linha = [novoId, texto_(nome), unidade, preco, texto_(d.fonte || (antes ? antes[4] : '')), agora, quem];
+    const hist = [];
+    if (!antes) hist.push([agora, quem, '(insumos)', nome, 'Insumo', '(novo)', unidade + ' a R$ ' + preco]);
+    else {
+      [[1, 'Insumo'], [2, 'Unidade'], [3, 'Preço por unidade (R$)']].forEach(function (c) {
+        if (String(antes[c[0]]) !== String(linha[c[0]])) hist.push([agora, quem, '(insumos)', nome, c[1], antes[c[0]], linha[c[0]]]);
+      });
+    }
+    if (!hist.length) return { id: novoId, recalculados: 0 };
+    if (i >= 0) aba.getRange(i + 1, 1, 1, CAB_INSUMOS.length).setValues([linha]);
+    else aba.appendRow(linha);
+    registrarHistorico_(ss, hist);
+    const precoMudou = antes && String(antes[3]) !== String(preco);
+    return { id: novoId, recalculados: precoMudou ? recalcularCmvFichas_(ss, novoId, 'preço de ' + nome + ' mudou') : 0 };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function excluirInsumo_(id) {
+  const ss = planilha_();
+  const usos = linhas_(ss, ABA_FICHAS, CAB_FICHAS).filter(function (r) { return String(r[2]) === String(id); });
+  if (usos.length) throw new Error('Este insumo está em ' + usos.length + ' ficha(s) técnica(s). Tire das fichas antes de excluir.');
+  const aba = aba_(ss, ABA_INSUMOS, CAB_INSUMOS);
+  const valores = aba.getDataRange().getValues();
+  for (let k = valores.length - 1; k >= 1; k--) {
+    if (String(valores[k][0]) === String(id)) {
+      registrarHistorico_(ss, [[new Date(), CTX ? CTX.nome : '', '(insumos)', valores[k][1], 'Insumo excluído',
+        valores[k][2] + ' a R$ ' + valores[k][3], '(excluído)']]);
+      aba.deleteRow(k + 1);
+    }
+  }
+  return true;
+}
+
+/** Troca a ficha técnica inteira de um produto: linhas = [{ insumo: id, qtd }]. Lista vazia apaga a ficha. */
+function salvarFicha_(loja, produto, linhas) {
+  loja = String(loja || ''); produto = String(produto || '');
+  const ss = planilha_();
+  const ins = mapaInsumos_(ss);
+  const novas = (linhas || []).map(function (l) {
+    const q = Number(String(l.qtd).replace(',', '.'));
+    if (!ins[l.insumo]) throw new Error('Insumo não encontrado. Recarregue a página.');
+    if (!isFinite(q) || q <= 0) throw new Error('Informe a quantidade de ' + ins[l.insumo].nome + '.');
+    return { insumo: String(l.insumo), qtd: Math.round(q * 100000) / 100000 };
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const aba = aba_(ss, ABA_FICHAS, CAB_FICHAS);
+    const valores = aba.getDataRange().getValues();
+    const antes = [];
+    for (let k = valores.length - 1; k >= 1; k--) {
+      if (String(valores[k][0]) === loja && String(valores[k][1]) === produto) {
+        antes.unshift((ins[valores[k][2]] ? ins[valores[k][2]].nome : valores[k][3]) + ' × ' + valores[k][4]);
+        aba.deleteRow(k + 1);
+      }
+    }
+    const agora = new Date(), quem = CTX ? CTX.nome : '';
+    if (novas.length) {
+      const ultima = aba.getLastRow();
+      aba.getRange(ultima + 1, 1, novas.length, CAB_FICHAS.length).setValues(novas.map(function (l) {
+        return [loja, produto, l.insumo, ins[l.insumo].nome, l.qtd, agora, quem];
+      }));
+    }
+    const depois = novas.map(function (l) { return ins[l.insumo].nome + ' × ' + l.qtd; });
+    if (antes.join(' | ') !== depois.join(' | ')) {
+      registrarHistorico_(ss, [[agora, quem, loja, produto, 'Ficha técnica', antes.length ? antes.join(' | ') : '(sem ficha)', depois.length ? depois.join(' | ') : '(ficha apagada)']]);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  if (novas.length) recalcularCmvFichas_(ss, null, 'ficha técnica');
+  return carregarCardapio_();
 }
 
 function historicoCardapio_(loja, produto) {

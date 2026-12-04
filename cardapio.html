@@ -123,6 +123,28 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
 .acoes { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .checks label { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: .88rem; }
+.ficha { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.ficha th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); padding: 4px 4px; border-bottom: 1px solid var(--linha); }
+.ficha td { padding: 4px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+.ficha td.r, .ficha th.r { text-align: right; }
+.ficha input { width: 100%; min-width: 150px; border: 1.5px solid var(--linha); border-radius: 8px; padding: 6px 8px; background: var(--fundo); min-height: 36px; font-weight: 600; }
+.ficha input:focus { outline: none; border-color: var(--marca); }
+.ficha input.qtd { width: 76px; min-width: 0; text-align: right; }
+.ficha input.preco-ins { width: 84px; min-width: 0; text-align: right; }
+.ficha .tot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--tinta); }
+.tabela-rolar { overflow-x: auto; }
+@media (max-width: 560px) {
+  .ficha thead { display: none; }
+  .ficha tr[data-i], .ficha tr[data-id], .ficha tr#i-novo { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linha); }
+  .ficha tr[data-i] td, .ficha tr[data-id] td, .ficha tr#i-novo td { border: 0; padding: 0; }
+  .ficha tr[data-i] td:first-child, .ficha tr[data-id] td:first-child, .ficha tr#i-novo td:first-child { grid-column: 1 / -1; }
+  .ficha input { min-width: 0; }
+  .ficha tr.tot { display: flex; justify-content: space-between; padding-top: 6px; }
+  .ficha tr.tot td { border: 0; }
+}
+.mini { border: 0; background: none; color: var(--suave); font-weight: 800; padding: 6px; min-height: 34px; }
+.mini:hover { color: var(--vermelho); }
+.tag-ficha { display: inline-block; font-size: .7rem; font-weight: 800; color: var(--verde); background: var(--verde-suave); border-radius: 6px; padding: 0 6px; }
 .login { max-width: 400px; margin: 30px auto; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--tinta); color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 800; z-index: 60; max-width: calc(100% - 32px); }
 .toast.erro { background: var(--vermelho); }
@@ -159,6 +181,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
         <button type="button" data-ordem="menor" aria-pressed="false">Menor margem</button>
       </div>
       <button class="btn sec peq" id="btn-taxas" type="button">Taxas do iFood</button>
+      <button class="btn sec peq" id="btn-insumos" type="button">Insumos</button>
       <button class="btn sec peq" id="btn-novo" type="button">+ Produto</button>
     </div>
   </div>
@@ -246,6 +269,11 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
   // ---------- Estado ----------
   let itens = [];
   let cfg = null;
+  let insumos = [];   // { id, nome, unidade, preco }
+  let fichas = [];    // { loja, produto, insumo, qtd }
+  const fichaDe = (it) => fichas.filter((f) => f.loja === it.loja && f.produto === it.produto);
+  const insumo = (id) => insumos.find((x) => x.id === id);
+  const UNIDADES = { KG: 'kg', UN: 'un', L: 'L', G: 'g', ML: 'mL' };
   let pref = { loja: '', cenario: 'atual', filtro: 'todos', ordem: 'cardapio' };
   try { pref = Object.assign(pref, JSON.parse(localStorage.getItem(CHAVE_PREF)) || {}); } catch (e) { /* padrão */ }
   let busca = '';
@@ -342,7 +370,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
     const precoMostrado = pref.cenario === 'digital' && r.p != null ? r.p : x.preco;
     return `<button type="button" class="prod${x.status === 'Pausado' ? ' pausado' : ''}" data-prod="${esc(x.produto)}">
       <div class="info">
-        <span class="nome">${pos ? `<span class="rank">${pos}º</span>` : ''}${esc(x.produto)}</span>
+        <span class="nome">${pos ? `<span class="rank">${pos}º</span>` : ''}${esc(x.produto)}${fichaDe(x).length ? ' <span class="tag-ficha">ficha técnica</span>' : ''}</span>
         <span class="preco num">${R(precoMostrado)}${x.precoDe && pref.cenario !== 'digital' ? `<s>${R(x.precoDe)}</s>` : ''}${pos ? ` <span class="tag-cat">${esc(x.categoria)}</span>` : ''}${x.status === 'Pausado' ? ' <span class="pill cinza">pausado</span>' : ''}</span>
         <span class="contas num">${contas}</span>
       </div>
@@ -409,12 +437,13 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
           <div id="s-res" style="margin-top:10px"></div>
         </div>
       </div>
+      <div class="bloco" id="ficha-bloco"></div>
       <div class="bloco">
         <h3>Editar produto</h3>
         <div class="grade">
           <label class="c">Preço (R$)<input id="e-preco" inputmode="decimal" value="${esc(paraCampo(it.preco))}"></label>
           <label class="c">Preço "De" riscado (R$)<input id="e-precoDe" inputmode="decimal" value="${esc(paraCampo(it.precoDe))}" placeholder="sem oferta"></label>
-          <label class="c">CMV (R$)<input id="e-cmv" inputmode="decimal" value="${esc(paraCampo(it.cmv))}" placeholder="sem ficha"></label>
+          <label class="c">CMV (R$)<input id="e-cmv" inputmode="decimal" value="${esc(paraCampo(it.cmv))}" placeholder="sem ficha" ${fichaDe(it).length ? 'disabled title="Calculado pela ficha técnica"' : ''}></label>
           <label class="c">Categoria<select id="e-categoria">${categorias().map((c) => `<option ${c === it.categoria ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
           <label class="c">Status<select id="e-status"><option ${it.status !== 'Pausado' ? 'selected' : ''}>Ativo</option><option ${it.status === 'Pausado' ? 'selected' : ''}>Pausado</option></select></label>
           <label class="c">Ordem no cardápio<input id="e-ordem" inputmode="numeric" value="${esc(it.ordem == null ? '' : it.ordem)}"></label>
@@ -428,6 +457,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       <div class="bloco"><div class="acoes"><h3>Histórico</h3><button class="btn sec peq" type="button" id="h-ver">Ver alterações</button></div><div class="hist" id="hist" hidden></div></div>`;
     dlg.showModal();
     $('d-fechar').onclick = () => dlg.close();
+    montarFicha(it);
 
     // Simulador: preço e desconto se preenchem um ao outro, sempre sobre o preço atual do cenário.
     const p0 = calcular(it, cen).p;
@@ -487,10 +517,133 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
       const h = $('hist'); h.hidden = false; h.innerHTML = '<span><span class="carregando"></span> Buscando…</span>'; $('h-ver').hidden = true;
       try {
         const lista = await chamar('historicoCardapio', it.loja, it.produto);
-        const fmt = (v) => /^-?\d+(\.\d+)?$/.test(v) ? Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4 }) : v;
+        const fmt = (v) => String(v).replace(/^-?\d+(\.\d+)?(?=$| )/, (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 4 }));
         h.innerHTML = lista.length ? lista.map((x) => `<span><b>${esc(x.quando)}</b> · ${esc(x.quem || '—')} · ${esc(x.campo)}: ${esc(fmt(x.antes))} → <b>${esc(fmt(x.depois))}</b></span>`).join('') : '<span>Nenhuma alteração registrada ainda.</span>';
       } catch (e) { h.textContent = 'Não consegui buscar o histórico: ' + e.message; }
     };
+  }
+
+  // ---------- Ficha técnica do produto ----------
+  // CMV = soma de (quantidade × preço cheio do insumo). O preço cheio é o do
+  // kg, da unidade ou do litro, e pertence ao insumo: mudar aqui muda em
+  // todas as fichas que usam o insumo.
+  function montarFicha(it) {
+    const bloco = $('ficha-bloco');
+    const linhas = fichaDe(it).map((f) => ({ insumo: f.insumo, qtd: paraCampo(f.qtd, 5) }));
+    const precosEditados = {};
+    const precoDe = (id) => (precosEditados[id] != null ? precosEditados[id] : (insumo(id) || {}).preco);
+    const opcoes = insumos.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map((x) => `<option value="${esc(x.nome)}">`).join('');
+    function desenharFicha() {
+      let total = 0;
+      const corpoT = linhas.map((l, i) => {
+        const x = insumo(l.insumo);
+        const q = lerNumero(l.qtd), p = x ? precoDe(x.id) : null;
+        const custo = q != null && p != null ? q * p : null;
+        if (custo != null) total += custo;
+        return `<tr data-i="${i}">
+          <td><input data-c="nome" list="lista-insumos" value="${esc(x ? x.nome : l.nomeDigitado || '')}" placeholder="Escolha o insumo" aria-label="Insumo"></td>
+          <td class="r"><input class="qtd" data-c="qtd" inputmode="decimal" value="${esc(l.qtd)}" aria-label="Quantidade"></td>
+          <td>${x ? esc(UNIDADES[x.unidade] || x.unidade) : ''}</td>
+          <td class="r">${x ? `<input class="preco-ins" data-c="preco" inputmode="decimal" value="${esc(paraCampo(p))}" aria-label="Preço cheio de ${esc(x.nome)}">` : ''}</td>
+          <td class="r num">${R(custo)}</td>
+          <td><button class="mini" type="button" data-rem="${i}" aria-label="Tirar da ficha">✕</button></td></tr>`;
+      }).join('');
+      const sim = Object.assign({}, it, { cmv: linhas.length ? total : it.cmv });
+      const r = calcular(sim, pref.cenario);
+      bloco.innerHTML = `<div class="acoes"><h3>Ficha técnica</h3><button class="btn sec peq" type="button" id="f-add">+ Insumo</button></div>
+        ${linhas.length ? `<div class="tabela-rolar"><table class="ficha"><thead><tr><th>Insumo</th><th class="r">Qtd.</th><th>Un.</th><th class="r">Preço cheio</th><th class="r">Custo</th><th></th></tr></thead>
+          <tbody>${corpoT}<tr class="tot"><td colspan="4">CMV pela ficha</td><td class="r num">${R(total)}</td><td></td></tr></tbody></table></div>
+          <p class="dica">Com este CMV: lucro de <b>${R(r.lucro)}</b> e margem de <span class="pill ${corMargem(r.margem)}">${P(r.margem)}</span> no cenário escolhido. "Preço cheio" é o preço do kg, da unidade ou do litro do insumo; mudar aqui muda em todas as fichas.</p>`
+        : '<p class="dica">Sem ficha técnica. Toque em <b>+ Insumo</b> e monte a receita: o CMV passa a ser calculado por ela.</p>'}
+        <datalist id="lista-insumos">${opcoes}</datalist>
+        ${linhas.length || fichaDe(it).length ? '<div class="acoes"><span></span><button class="btn" type="button" id="f-salvar">Salvar ficha técnica</button></div>' : ''}`;
+      $('f-add').onclick = () => { linhas.push({ insumo: '', qtd: '' }); desenharFicha(); const ns = bloco.querySelectorAll('[data-c="nome"]'); ns[ns.length - 1].focus(); };
+      bloco.querySelectorAll('[data-rem]').forEach((b) => { b.onclick = () => { linhas.splice(Number(b.dataset.rem), 1); desenharFicha(); }; });
+      bloco.querySelectorAll('tr[data-i] input').forEach((inp) => {
+        inp.onchange = () => {
+          const l = linhas[Number(inp.closest('tr').dataset.i)];
+          if (inp.dataset.c === 'nome') {
+            const x = insumos.find((y) => y.nome.toLowerCase() === inp.value.trim().toLowerCase());
+            l.insumo = x ? x.id : ''; l.nomeDigitado = inp.value;
+            if (!x && inp.value.trim()) toast('Insumo não encontrado. Cadastre em "Insumos" ou escolha da lista.', true);
+          } else if (inp.dataset.c === 'qtd') l.qtd = inp.value;
+          else { const n = lerNumero(inp.value); if (n == null) toast('Digite o preço como 34,50.', true); else precosEditados[l.insumo] = n; }
+          desenharFicha();
+        };
+      });
+      const fs = $('f-salvar');
+      if (fs) fs.onclick = async () => {
+        if (linhas.some((l) => !l.insumo)) { toast('Escolha o insumo de todas as linhas (ou tire as vazias).', true); return; }
+        if (linhas.some((l) => !(lerNumero(l.qtd) > 0))) { toast('Informe a quantidade de todas as linhas, como 0,150.', true); return; }
+        fs.disabled = true; fs.innerHTML = '<span class="carregando"></span> Salvando…';
+        try {
+          for (const [id, preco] of Object.entries(precosEditados)) {
+            const x = insumo(id);
+            if (x && x.preco !== preco) { await chamar('salvarInsumo', id, { nome: x.nome, unidade: x.unidade, preco }); x.preco = preco; }
+          }
+          aplicarDados(await chamar('salvarFicha', it.loja, it.produto, linhas.map((l) => ({ insumo: l.insumo, qtd: lerNumero(l.qtd) }))));
+          toast('Ficha técnica salva; CMV atualizado'); dlg.close(); desenhar();
+        } catch (e) { toast('Não foi possível salvar: ' + e.message, true); fs.disabled = false; fs.textContent = 'Salvar ficha técnica'; }
+      };
+    }
+    desenharFicha();
+  }
+  function aplicarDados(r) { itens = r.itens || []; cfg = r.config || null; insumos = r.insumos || []; fichas = r.fichas || []; }
+
+  // ---------- Insumos (preço cheio editável) ----------
+  function abrirInsumos() {
+    let filtro = '';
+    const usos = (id) => new Set(fichas.filter((f) => f.insumo === id).map((f) => f.loja + '|' + f.produto)).size;
+    function desenharIns() {
+      const lista = insumos.filter((x) => !filtro || x.nome.toLowerCase().includes(filtro)).sort((a, b) => a.nome.localeCompare(b.nome));
+      corpo.innerHTML = `
+        <div class="dlg-cab"><div><h2>Insumos</h2><p class="dica">Preço cheio = preço de 1 kg, 1 unidade ou 1 litro. Mudou o preço, as fichas técnicas e o CMV dos produtos se atualizam.</p></div>
+          <button class="fechar" type="button" id="d-fechar" aria-label="Fechar">✕</button></div>
+        <input class="busca" id="i-busca" type="search" placeholder="Buscar insumo…" value="${esc(filtro)}" aria-label="Buscar insumo">
+        <div class="tabela-rolar"><table class="ficha"><thead><tr><th>Insumo</th><th>Un.</th><th class="r">Preço cheio (R$)</th><th class="r">Fichas</th><th></th></tr></thead><tbody>
+          <tr id="i-novo"><td><input data-n="nome" placeholder="Novo insumo" aria-label="Nome do novo insumo"></td>
+            <td><select data-n="unidade" aria-label="Unidade" style="min-height:36px;border:1.5px solid var(--linha);border-radius:8px;background:var(--fundo)">${Object.keys(UNIDADES).map((u) => `<option value="${u}">${UNIDADES[u]}</option>`).join('')}</select></td>
+            <td class="r"><input class="preco-ins" data-n="preco" inputmode="decimal" placeholder="0,00" aria-label="Preço cheio do novo insumo"></td><td></td>
+            <td><button class="btn peq" type="button" id="i-add">Incluir</button></td></tr>
+          ${lista.map((x) => `<tr data-id="${esc(x.id)}">
+            <td><input data-c="nome" value="${esc(x.nome)}" aria-label="Nome do insumo"></td>
+            <td>${esc(UNIDADES[x.unidade] || x.unidade)}</td>
+            <td class="r"><input class="preco-ins" data-c="preco" inputmode="decimal" value="${esc(paraCampo(x.preco))}" aria-label="Preço cheio de ${esc(x.nome)}"></td>
+            <td class="r num">${usos(x.id) || ''}</td>
+            <td><button class="mini" type="button" data-del="${esc(x.id)}" aria-label="Excluir ${esc(x.nome)}">✕</button></td></tr>`).join('')}
+        </tbody></table></div>`;
+      $('d-fechar').onclick = () => dlg.close();
+      $('i-busca').oninput = (e) => { filtro = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; desenharIns(); const b = $('i-busca'); b.focus(); b.setSelectionRange(pos, pos); };
+      $('i-add').onclick = async () => {
+        const tr = $('i-novo'), nome = tr.querySelector('[data-n="nome"]').value.trim(), preco = lerNumero(tr.querySelector('[data-n="preco"]').value), unidade = tr.querySelector('[data-n="unidade"]').value;
+        if (!nome || preco == null) { toast('Digite o nome e o preço cheio.', true); return; }
+        try { const r = await chamar('salvarInsumo', '', { nome, unidade, preco }); insumos.push({ id: r.id, nome, unidade, preco }); toast('Insumo incluído'); desenharIns(); }
+        catch (e) { toast(e.message, true); }
+      };
+      corpo.querySelectorAll('tr[data-id] input').forEach((inp) => {
+        inp.onchange = async () => {
+          const x = insumo(inp.closest('tr').dataset.id);
+          const dados = { nome: x.nome, unidade: x.unidade, preco: x.preco };
+          if (inp.dataset.c === 'nome') dados.nome = inp.value.trim();
+          else { const n = lerNumero(inp.value); if (n == null) { toast('Digite o preço como 34,50.', true); inp.value = paraCampo(x.preco); return; } dados.preco = n; }
+          try {
+            const r = await chamar('salvarInsumo', x.id, dados);
+            Object.assign(x, dados);
+            if (r.recalculados) { aplicarDados(await chamar('carregarCardapio')); desenhar(); toast(`Preço salvo; CMV recalculado em ${r.recalculados} produto(s)`); }
+            else toast('Salvo');
+          } catch (e) { toast(e.message, true); inp.value = inp.dataset.c === 'nome' ? x.nome : paraCampo(x.preco); }
+        };
+      });
+      corpo.querySelectorAll('[data-del]').forEach((b) => {
+        b.onclick = async () => {
+          if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Excluir?'; setTimeout(() => { b.textContent = '✕'; b.dataset.conf = ''; }, 3000); return; }
+          try { await chamar('excluirInsumo', b.dataset.del); insumos = insumos.filter((x) => x.id !== b.dataset.del); toast('Insumo excluído'); desenharIns(); }
+          catch (e) { toast(e.message, true); }
+        };
+      });
+    }
+    desenharIns();
+    if (!dlg.open) dlg.showModal();
   }
 
   // ---------- Taxas do iFood ----------
@@ -576,6 +729,7 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
   $('busca').addEventListener('input', (e) => { clearTimeout(buscaTimer); buscaTimer = setTimeout(() => { busca = e.target.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); desenhar(); }, 150); });
   $('btn-taxas').onclick = abrirTaxas;
   $('btn-novo').onclick = abrirNovo;
+  $('btn-insumos').onclick = abrirInsumos;
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   (async () => {
@@ -583,13 +737,13 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
     const bs = $('btn-sair'); bs.hidden = false; bs.textContent = (login.nome ? login.nome.split(' ')[0] + ' · ' : '') + 'Sair'; bs.onclick = () => sair('');
     try {
       const r = await chamar('carregarCardapio');
-      itens = r.itens || []; cfg = r.config || null;
+      aplicarDados(r);
       $('barra').hidden = false;
       if (!itens.length) { conteudo.innerHTML = '<div class="vazio">Nenhum produto cadastrado ainda. Toque em <b>+ Produto</b> para incluir o primeiro.</div>'; return; }
       desenhar();
     } catch (err) {
       if (!login) return;
-      conteudo.innerHTML = `<p class="aviso erro">${/acesso a esta parte/.test(err.message) ? 'Seu usuário não tem acesso ao cardápio com custos. Só quem tem Acesso total entra aqui.' : /Função desconhecida/.test(err.message) ? 'Falta atualizar o código do painel no Google (versão 10). Cole o Codigo.gs novo e publique uma nova versão.' : 'Não consegui carregar o cardápio: ' + esc(err.message)}</p>`;
+      conteudo.innerHTML = `<p class="aviso erro">${/acesso a esta parte/.test(err.message) ? 'Seu usuário não tem acesso ao cardápio com custos. Só quem tem Acesso total entra aqui.' : /Função desconhecida/.test(err.message) ? 'Falta atualizar o código do painel no Google (versão 11). Cole o Codigo.gs novo e publique uma nova versão.' : 'Não consegui carregar o cardápio: ' + esc(err.message)}</p>`;
     }
   })();
 })();

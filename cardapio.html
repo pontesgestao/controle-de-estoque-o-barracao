@@ -134,6 +134,12 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
 .ficha .tot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--tinta); }
 .tabela-rolar { overflow-x: auto; }
 .conta-edit { white-space: nowrap; }
+.sugestoes .novo-ins { color: var(--marca-forte); background: var(--marca-suave); }
+.form-novo { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sugestoes .form-novo .acoes { justify-content: flex-end; }
+.sugestoes .form-novo button.btn { display: inline-block; width: auto; min-height: 40px; padding: 8px 14px; border-bottom: 0; font-size: .9rem; }
+.sugestoes .form-novo button.btn:not(.sec) { background: var(--marca); color: #fff; }
+.sugestoes .form-novo button.btn.sec { background: var(--cartao); border: 1.5px solid var(--linha); }
 .conta-input { width: 72px; text-align: right; border: 1.5px dashed var(--marca); border-radius: 7px; padding: 3px 6px; font-weight: 800; background: var(--marca-suave); color: var(--tinta); }
 .conta-input:focus { outline: none; border-style: solid; background: var(--cartao); }
 .btn-link { border: 0; background: none; padding: 0; color: var(--marca-forte); font-weight: 800; text-decoration: underline; cursor: pointer; font-size: inherit; }
@@ -659,8 +665,10 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
         const mostrar = () => {
           const termo = semAcento(inp.value).trim();
           const achados = insumos.filter((x) => !termo || semAcento(x.nome).includes(termo)).sort((a, b) => a.nome.localeCompare(b.nome)).slice(0, 30);
-          caixa.innerHTML = achados.length ? achados.map((x) => `<button type="button" data-id="${esc(x.id)}">${esc(x.nome)}<small>${esc(UNIDADES[x.unidade] || x.unidade)} · ${R(x.preco)}</small></button>`).join('')
-            : `<div class="nada">${insumos.length ? 'Nenhum insumo com esse nome. Cadastre em "Insumos".' : 'Lista de insumos vazia.'}</div>`;
+          const exato = insumos.some((x) => semAcento(x.nome) === termo);
+          caixa.innerHTML = achados.map((x) => `<button type="button" data-id="${esc(x.id)}">${esc(x.nome)}<small>${esc(UNIDADES[x.unidade] || x.unidade)} · ${R(x.preco)}</small></button>`).join('')
+            + (termo && !exato ? `<button type="button" data-novo class="novo-ins">+ Cadastrar novo insumo: <b>${esc(inp.value.trim())}</b></button>` : '')
+            + (!achados.length && !termo ? '<div class="nada">Digite o nome do insumo.</div>' : '');
           caixa.hidden = false;
           const rt = inp.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
           const largura = Math.min(Math.max(rt.width, 340), vw - 16);
@@ -671,12 +679,47 @@ label.c input:focus, label.c select:focus, label.c textarea:focus { outline: non
           caixa.style.maxHeight = alto + 'px';
           if (abaixo >= 200 || abaixo >= acima) { caixa.style.top = (rt.bottom + 4) + 'px'; caixa.style.bottom = ''; }
           else { caixa.style.top = ''; caixa.style.bottom = (vh - rt.top + 4) + 'px'; }
-          caixa.querySelectorAll('button').forEach((bt) => { bt.onmousedown = (e) => e.preventDefault(); bt.onclick = () => escolher(insumo(bt.dataset.id)); });
+          caixa.querySelectorAll('button[data-id]').forEach((bt) => { bt.onmousedown = (e) => e.preventDefault(); bt.onclick = () => escolher(insumo(bt.dataset.id)); });
+          const bn = caixa.querySelector('[data-novo]');
+          if (bn) { bn.onmousedown = (e) => e.preventDefault(); bn.onclick = formNovo; }
+        };
+        // Cadastro de insumo novo sem sair da ficha: nome, unidade e preço cheio.
+        const formNovo = () => {
+          caixa.dataset.form = '1';
+          caixa.innerHTML = `<div class="form-novo">
+            <b>Novo insumo</b>
+            <label class="c">Nome<input data-n="nome" value="${esc(inp.value.trim().toUpperCase())}"></label>
+            <div class="grade" style="grid-template-columns:1fr 1fr">
+              <label class="c">Unidade<select data-n="unidade">${Object.keys(UNIDADES).map((u) => `<option value="${u}">${UNIDADES[u]}</option>`).join('')}</select></label>
+              <label class="c">Preço cheio (R$)<input data-n="preco" inputmode="decimal" placeholder="por kg, un ou L"></label>
+            </div>
+            <p class="dica">Preço cheio = preço de 1 kg, 1 unidade ou 1 litro.</p>
+            <div class="acoes"><button type="button" class="btn sec peq" data-n="cancelar">Cancelar</button><button type="button" class="btn peq" data-n="salvar">Cadastrar e usar</button></div>
+          </div>`;
+          const campo = (n) => caixa.querySelector(`[data-n="${n}"]`);
+          setTimeout(() => campo('preco').focus(), 30);
+          campo('cancelar').onclick = () => { delete caixa.dataset.form; caixa.hidden = true; inp.focus(); };
+          campo('preco').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); campo('salvar').click(); } });
+          campo('salvar').onclick = async () => {
+            const nome = campo('nome').value.trim(), unidade = campo('unidade').value, preco = lerNumero(campo('preco').value);
+            if (!nome) { toast('Digite o nome do insumo.', true); return; }
+            if (preco == null) { toast('Digite o preço cheio, como 34,50.', true); campo('preco').focus(); return; }
+            const b = campo('salvar'); b.disabled = true; b.textContent = 'Salvando…';
+            try {
+              const r = await chamar('salvarInsumo', '', { nome, unidade, preco });
+              const novo = { id: r.id, nome, unidade, preco };
+              insumos.push(novo);
+              delete caixa.dataset.form;
+              toast('Insumo cadastrado: ' + nome);
+              escolher(novo);
+            } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Cadastrar e usar'; }
+          };
         };
         inp.addEventListener('input', () => { l.insumo = ''; l.nomeDigitado = inp.value; mostrar(); });
         inp.addEventListener('focus', mostrar);
-        dlg.addEventListener('scroll', () => { caixa.hidden = true; }, { passive: true });
+        dlg.addEventListener('scroll', () => { if (!caixa.dataset.form) caixa.hidden = true; }, { passive: true });
         inp.addEventListener('blur', () => setTimeout(() => {
+          if (caixa.dataset.form) return;   // formulário de insumo novo aberto
           caixa.hidden = true;
           const exato = insumos.find((y) => semAcento(y.nome) === semAcento(inp.value).trim());
           if (exato && l.insumo !== exato.id) escolher(exato);
